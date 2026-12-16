@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AUDIBLE — Football Play-Calling Deckbuilder</title>
+  <meta name="description" content="A deck-building football play-calling game. Read the defense, call the play, build your playbook.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="app">
+
+    <!-- HUB -->
+    <section id="screen-hub" class="screen">
+      <header class="hub-head">
+        <div>
+          <h1 class="logo">AUDIBLE</h1>
+          <p class="tag">Read the defense. Call the play. Build the playbook.</p>
+        </div>
+        <div class="hub-actions">
+          <button class="btn" data-action="playbook">Playbook</button>
+          <button class="btn ghost" data-action="help">How to play</button>
+          <button class="btn ghost" data-action="glossary">Defense guide</button>
+          <button class="btn ghost" data-action="settings">Settings</button>
+        </div>
+      </header>
+      <div class="hub-grid">
+        <div class="panel ladder-panel">
+          <h2>Season ladder</h2>
+          <div id="ladder"></div>
+        </div>
+        <div class="panel side-panel">
+          <h2>Your team</h2>
+          <div id="record"></div>
+          <div id="upgrades"></div>
+          <h3>Deck</h3>
+          <div id="deck-summary"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PLAYBOOK -->
+    <section id="screen-playbook" class="screen hidden">
+      <header class="sub-head">
+        <button class="btn ghost" data-action="hub">← Back</button>
+        <h2>Playbook</h2>
+        <div id="deck-count" class="deck-count"></div>
+      </header>
+      <p class="hint">Your deck is what you draw from during games. Inside Zone and Stick are always available as base plays. Keep 8–16 cards, with at most 2 copies of each.</p>
+      <div id="playbook-grid" class="card-grid"></div>
+    </section>
+
+    <!-- GAME -->
+    <section id="screen-game" class="screen hidden">
+      <div class="scoreboard">
+        <div class="sb-team you"><span class="sb-name">YOU</span><span id="sb-you" class="sb-score">0</span></div>
+        <div class="sb-mid">
+          <div id="sb-dd" class="sb-dd">1st &amp; 10</div>
+          <div id="sb-info" class="sb-info"></div>
+        </div>
+        <div class="sb-team them"><span id="sb-opp-name" class="sb-name">OPP</span><span id="sb-opp" class="sb-score">0</span></div>
+      </div>
+      <div class="game-grid">
+        <div class="game-main">
+          <div class="field-wrap">
+            <canvas id="field" width="1200" height="560"></canvas>
+            <div id="banner" class="banner hidden"></div>
+          </div>
+          <div id="controls" class="controls"></div>
+        </div>
+        <aside class="game-side">
+          <div class="panel">
+            <h3>Scouting report</h3>
+            <div id="scout"></div>
+          </div>
+          <div class="panel">
+            <h3>Play-by-play</h3>
+            <ol id="pbp" class="pbp"></ol>
+          </div>
+          <button class="btn ghost small" data-action="quit">Forfeit &amp; exit</button>
+        </aside>
+      </div>
+    </section>
+
+    <!-- POSTGAME -->
+    <section id="screen-post" class="screen hidden">
+      <div id="post" class="post"></div>
+    </section>
+  </div>
+
+  <div id="modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-box"><div id="modal-body"></div></div>
+  </div>
+
+  <script src="js/data.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/field.js"></script>
+  <script src="js/ui.js"></script>
+</body>
+</html>
