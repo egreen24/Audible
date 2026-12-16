@@ -39,7 +39,7 @@
       points: 0,
       record: { w: 0, l: 0 },
       optionsUnlocked: false,
-      settings: { speed: 1, presnap: true },
+      settings: { speed: 1, presnap: true, view: 'qb', inset: true },
       seenIntro: false,
     };
   };
@@ -126,12 +126,13 @@
     if (pc === 'light') return { Base: 0.6, Nickel: 1.3, Dime: 1.6, GoalLine: 0.2 }[pkg];
     return 1;
   }
-  G.mismatch = function (pers, defId) {
-    var pc = G.persClass(pers), pkg = G.DEFENSES[defId].pkg;
-    if (pc === 'heavy' && (pkg === 'Dime' || pkg === 'Nickel')) return { run: pkg === 'Dime' ? 1.0 : 0.5, pass: 0, text: pers + ' personnel vs ' + pkg + ' — you have the size advantage' };
-    if (pc === 'light' && (pkg === 'Base' || pkg === 'GoalLine')) return { run: 0, pass: pkg === 'GoalLine' ? 1.5 : 0.8, text: pers + ' personnel vs ' + pkg + ' — linebackers stuck covering receivers' };
+  G.pkgMismatch = function (pers, pkg) {
+    var pc = G.persClass(pers);
+    if (pc === 'heavy' && (pkg === 'Dime' || pkg === 'Nickel')) return { run: pkg === 'Dime' ? 1.0 : 0.5, pass: 0, text: pers + ' personnel vs ' + pkg + ' — you have the size advantage', short: 'Run mismatch vs ' + pkg };
+    if (pc === 'light' && (pkg === 'Base' || pkg === 'GoalLine')) return { run: 0, pass: pkg === 'GoalLine' ? 1.5 : 0.8, text: pers + ' personnel vs ' + (pkg === 'GoalLine' ? 'Goal Line' : pkg) + ' — linebackers stuck covering receivers', short: 'Pass mismatch vs ' + (pkg === 'GoalLine' ? 'Goal Line' : pkg) };
     return null;
   };
+  G.mismatch = function (pers, defId) { return G.pkgMismatch(pers, G.DEFENSES[defId].pkg); };
 
   // Expected value of a play vs a defense (used by AI to counter tendencies)
   G.expectedValue = function (playId, defId, g) {
@@ -179,10 +180,22 @@
     }
     return w;
   };
-  G.chooseDefense = function (g, pers) { return pickWeighted(G.defWeights(g, pers)); };
+  // Defense substitutes first (you see the package), then picks a call from that package.
+  G.packageWeights = function (g) {
+    var w = G.defWeights(g, null), pw = {};
+    for (var id in w) { var pk = G.DEFENSES[id].pkg; pw[pk] = (pw[pk] || 0) + w[id]; }
+    return pw;
+  };
+  G.choosePackage = function (g) { return pickWeighted(G.packageWeights(g)); };
+  G.chooseDefense = function (g, pers, pkg) {
+    var w = G.defWeights(g, pers), f = {}, any = false;
+    if (pkg) for (var id in w) if (G.DEFENSES[id].pkg === pkg) { f[id] = w[id]; any = true; }
+    return pickWeighted(any ? f : w);
+  };
 
-  G.scoutReport = function (g) {
+  G.scoutReport = function (g, pkg) {
     var w = G.defWeights(g, null), total = 0, k;
+    if (pkg) { var f = {}, any = false; for (k in w) if (G.DEFENSES[k].pkg === pkg) { f[k] = w[k]; any = true; } if (any) w = f; }
     for (k in w) total += w[k];
     var list = Object.keys(w).map(function (id) { return { id: id, pct: w[id] / total }; }).sort(function (a, b) { return b.pct - a.pct; });
     var blitz = 0, man = 0;
@@ -498,7 +511,7 @@
   // ---------- Drive flow ----------
   G.startUserDrive = function (g, start) {
     g.ballOn = start; g.down = 1; g.dist = Math.min(10, 100 - start); g.driveStart = start;
-    g.drivePlays = 0; g.driveYards = 0; g.audibles = 1; g.twoPoint = false;
+    g.drivePlays = 0; g.driveYards = 0; g.audibles = 1; g.twoPoint = false; g.pkg = null; g.lastPkg = null;
     g.phase = 'call';
   };
   G.isFinalDrive = function (g) { return !g.ot && g.round >= G.DRIVES; };

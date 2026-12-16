@@ -40,6 +40,13 @@
     prevent:  { name: 'Prevent',            pkg: 'Dime',     shell: 2, man: false, blitz: false, a: { box: 2.5, edge: 3,   rush: 3,   under: 6,   deep: 10,  man: 0 },  note: 'Nothing gets over the top. Concedes runs and underneath throws.' },
     sim:      { name: 'Sim Pressure',       pkg: 'Nickel',   shell: 2, man: false, blitz: false, sim: true, a: { box: 6, edge: 5, rush: 7, under: 7, deep: 7, man: 0 }, note: 'Shows blitz, rushes four from unexpected spots and drops into zone. Built to fool hot reads.' },
   };
+  // Personnel packages: visible before you call the play.
+  G.PACKAGES = {
+    Base:     { label: 'Base', front: '4-3',   dl: 4, lb: 3, cb: 2, s: 2, strong: 'Built to stop the run. Big linebackers fill gaps.', attack: 'Spread them out: 10/11 personnel passing puts linebackers on slot receivers.' },
+    Nickel:   { label: 'Nickel', front: '4-2-5', dl: 4, lb: 2, cb: 3, s: 2, strong: 'Balanced. A fifth DB (NB) covers the slot.', attack: 'Heavy sets (21/12/22) get a small edge in the run game.' },
+    Dime:     { label: 'Dime', front: '4-1-6', dl: 4, lb: 1, cb: 4, s: 2, strong: 'Six DBs blanket the passing game.', attack: 'Run at them, especially from 21/12/22 personnel. Only one linebacker inside.' },
+    GoalLine: { label: 'Goal Line', front: '6-3-2', dl: 6, lb: 3, cb: 2, s: 0, strong: 'Wall of big bodies. Almost impossible to run into.', attack: 'Spread out and throw: fades, play-action, quick throws.' },
+  };
   G.DEF_ORDER = ['c3base', 'c2base', 'tampa2', 'c1man', 'c4', 'c2man', 'firezone', 'c0', 'bear', 'goalline', 'prevent', 'sim'];
 
   // Situational base tendencies (weights) per defensive call, in DEF_ORDER.
@@ -221,15 +228,15 @@
     { name: 'Riverside Rams',      tier: 1, league: 'High School', color: '#c0392b', talent: 0.00, td: 0.18, fg: 0.10, iq: 0.10, disguise: 0.00, style: 'vanilla',  blurb: 'Plays Cover 3 and hopes for the best.' },
     { name: 'Lakeview Lumberjacks',tier: 1, league: 'High School', color: '#2e7d32', talent: 0.10, td: 0.20, fg: 0.11, iq: 0.15, disguise: 0.00, style: 'runstop',  blurb: 'Stacks the box. Make them pay through the air.' },
     { name: 'Westfield Wolves',    tier: 1, league: 'High School', color: '#6a5acd', talent: 0.20, td: 0.22, fg: 0.12, iq: 0.20, disguise: 0.05, style: 'blitz',    blurb: 'Sends pressure on every passing down.' },
-    { name: 'State Tech Engineers',tier: 2, league: 'College',     color: '#d4a017', talent: 0.35, td: 0.26, fg: 0.14, iq: 0.35, disguise: 0.10, style: 'zone',     blurb: 'Disciplined zone defense. Find the holes.' },
-    { name: 'Coastal Pelicans',    tier: 2, league: 'College',     color: '#0e7c86', talent: 0.45, td: 0.28, fg: 0.15, iq: 0.40, disguise: 0.12, style: 'man',      blurb: 'Press-man corners who want to win one-on-one.' },
-    { name: 'Mountain State Miners',tier: 2, league: 'College',    color: '#8d5524', talent: 0.55, td: 0.30, fg: 0.16, iq: 0.50, disguise: 0.18, style: 'balanced', blurb: 'No glaring weakness, and they notice what you like.' },
-    { name: 'Capital Sentinels',   tier: 3, league: 'Pro',         color: '#1f3a93', talent: 0.65, td: 0.32, fg: 0.17, iq: 0.60, disguise: 0.25, style: 'zone',     blurb: 'Quarters and simulated pressure. Patience wins.', sim: true },
-    { name: 'Bay City Bombers',    tier: 3, league: 'Pro',         color: '#e67e22', talent: 0.75, td: 0.34, fg: 0.17, iq: 0.60, disguise: 0.30, style: 'blitz',    blurb: 'Exotic blitzes from everywhere.', sim: true },
-    { name: 'Northern Frost',      tier: 3, league: 'Pro',         color: '#5dade2', talent: 0.85, td: 0.35, fg: 0.18, iq: 0.70, disguise: 0.33, style: 'balanced', blurb: 'Cold, calculated, and well-coached.', sim: true },
-    { name: 'Iron Dynasty',        tier: 4, league: 'Legend',      color: '#7f8c8d', talent: 0.95, td: 0.37, fg: 0.18, iq: 0.80, disguise: 0.40, style: 'man',      blurb: 'A decade of titles. Their corners never lose.', sim: true },
-    { name: 'Midnight Syndicate',  tier: 4, league: 'Legend',      color: '#4a235a', talent: 1.05, td: 0.39, fg: 0.19, iq: 0.85, disguise: 0.50, style: 'blitz',    blurb: 'Nothing is what it looks like before the snap.', sim: true },
-    { name: 'The Monolith',        tier: 4, league: 'Legend',      color: '#111111', talent: 1.15, td: 0.41, fg: 0.19, iq: 0.90, disguise: 0.55, style: 'balanced', blurb: 'The final boss. Every tendency you have, they know.', sim: true },
+    { name: 'State Tech Engineers',tier: 2, league: 'College',     color: '#d4a017', talent: 0.42, td: 0.26, fg: 0.14, iq: 0.35, disguise: 0.10, style: 'zone',     blurb: 'Disciplined zone defense. Find the holes.' },
+    { name: 'Coastal Pelicans',    tier: 2, league: 'College',     color: '#0e7c86', talent: 0.52, td: 0.28, fg: 0.15, iq: 0.40, disguise: 0.12, style: 'man',      blurb: 'Press-man corners who want to win one-on-one.' },
+    { name: 'Mountain State Miners',tier: 2, league: 'College',    color: '#8d5524', talent: 0.64, td: 0.30, fg: 0.16, iq: 0.50, disguise: 0.18, style: 'balanced', blurb: 'No glaring weakness, and they notice what you like.' },
+    { name: 'Capital Sentinels',   tier: 3, league: 'Pro',         color: '#1f3a93', talent: 0.82, td: 0.32, fg: 0.17, iq: 0.60, disguise: 0.25, style: 'zone',     blurb: 'Quarters and simulated pressure. Patience wins.', sim: true },
+    { name: 'Bay City Bombers',    tier: 3, league: 'Pro',         color: '#e67e22', talent: 0.92, td: 0.34, fg: 0.17, iq: 0.60, disguise: 0.30, style: 'blitz',    blurb: 'Exotic blitzes from everywhere.', sim: true },
+    { name: 'Northern Frost',      tier: 3, league: 'Pro',         color: '#5dade2', talent: 1.02, td: 0.35, fg: 0.18, iq: 0.70, disguise: 0.33, style: 'balanced', blurb: 'Cold, calculated, and well-coached.', sim: true },
+    { name: 'Iron Dynasty',        tier: 4, league: 'Legend',      color: '#7f8c8d', talent: 1.12, td: 0.37, fg: 0.18, iq: 0.80, disguise: 0.40, style: 'man',      blurb: 'A decade of titles. Their corners never lose.', sim: true },
+    { name: 'Midnight Syndicate',  tier: 4, league: 'Legend',      color: '#4a235a', talent: 1.22, td: 0.39, fg: 0.19, iq: 0.85, disguise: 0.50, style: 'blitz',    blurb: 'Nothing is what it looks like before the snap.', sim: true },
+    { name: 'The Monolith',        tier: 4, league: 'Legend',      color: '#111111', talent: 1.32, td: 0.41, fg: 0.19, iq: 0.90, disguise: 0.55, style: 'balanced', blurb: 'The final boss. Every tendency you have, they know.', sim: true },
   ];
 
   G.STYLE_MULT = {

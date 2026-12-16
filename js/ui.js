@@ -41,6 +41,7 @@
     h += '<div class="ctop"><span>' + k.label + '</span><span class="tier">' + tierLabel(id) + (o.key ? '<kbd>' + o.key + '</kbd>' : '') + '</span></div>';
     h += '<div class="cname">' + esc(p.name) + '</div>';
     h += '<div class="cform">' + esc(p.form) + ' · ' + f.pers + ' pers.</div>';
+    if (o.badge) h += '<div class="mm">⚡ ' + esc(o.badge) + '</div>';
     h += G.diagramSVG(id);
     if (p.kind === 'option') {
       h += '<div class="opts"><div><b>' + esc(p.a.label) + ':</b> ' + esc(G.PLAYS[p.a.play].name) + '</div><div><b>' + esc(p.b.label) + ':</b> ' + esc(G.PLAYS[p.b.play].name) + '</div></div>';
@@ -155,6 +156,7 @@
     g = G.newGame(S, oi);
     $('sb-opp-name').textContent = g.opp.name.split(' ').slice(-1)[0].toUpperCase();
     $('pbp').innerHTML = '';
+    $('pers').classList.add('hidden');
     show('screen-game');
     G.Field.setTeams(g.opp.name, g.opp.color);
     G.Field.clearPlayers();
@@ -192,8 +194,8 @@
   }
 
   function renderScout() {
-    var r = G.scoutReport(g), h = '';
-    h += '<div class="deckinfo" style="margin-bottom:6px">Tendencies on ' + ddText() + (g.ballOn >= 80 ? ' in the red zone' : '') + '</div>';
+    var r = G.scoutReport(g, g.pkg), h = '';
+    h += '<div class="deckinfo" style="margin-bottom:6px">' + (g.pkg ? 'Calls from <b style="color:var(--text)">' + G.PACKAGES[g.pkg].label + '</b>' : 'Tendencies') + ' on ' + ddText() + (g.ballOn >= 80 ? ' in the red zone' : '') + '</div>';
     r.list.forEach(function (e) {
       var d = G.DEFENSES[e.id], pct = r.fuzzy ? '~' + Math.round(e.pct * 10) * 10 + '%' : Math.round(e.pct * 100) + '%';
       h += '<div class="scout-row" title="' + esc(d.note) + '"><span>' + esc(d.name) + '</span><span class="bar"><i style="width:' + Math.round(e.pct * 100) + '%"></i></span><span class="pct">' + pct + '</span></div>';
@@ -239,8 +241,16 @@
   }
 
   // ---------- Call phase ----------
-  function renderCall() {
+  var huddleTimer = null;
+  function renderCall(afterPlay) {
     phase = 'call'; cur = null;
+    var newPkg = !g.pkg, prevPkg = g.lastPkg;
+    if (!g.pkg) g.pkg = G.choosePackage(g);
+    renderPersonnel(newPkg && prevPkg && prevPkg !== g.pkg);
+    g.lastPkg = g.pkg;
+    clearTimeout(huddleTimer);
+    if (afterPlay && S.settings.speed) huddleTimer = setTimeout(function () { if (phase === 'call') G.Field.showHuddle(g.pkg); }, 1500 / S.settings.speed);
+    else G.Field.showHuddle(g.pkg);
     renderScout();
     updateBoard();
     var hand = g.deck.hand, h = '';
@@ -248,10 +258,10 @@
     h += '<div class="hand">';
     for (var i = 0; i < G.HAND_SIZE; i++) {
       var c = hand[i];
-      h += c ? cardHTML(c.id, { key: i + 1, data: 'data-hand="' + c.uid + '"' }) : '<div></div>';
+      h += c ? cardHTML(c.id, { key: i + 1, data: 'data-hand="' + c.uid + '"', badge: mmBadge(c.id) }) : '<div></div>';
     }
     h += '<div class="sep"></div>';
-    G.BASE_PLAYS.forEach(function (id, j) { h += cardHTML(id, { key: G.HAND_SIZE + j + 1, base: true, compact: true, data: 'data-base="' + id + '"' }); });
+    G.BASE_PLAYS.forEach(function (id, j) { h += cardHTML(id, { key: G.HAND_SIZE + j + 1, base: true, compact: true, data: 'data-base="' + id + '"', badge: mmBadge(id) }); });
     h += '</div><div class="special-row">';
     if (!g.twoPoint) {
       var fgd = G.fgDistance(g), pct = G.fgChance(fgd);
@@ -272,11 +282,32 @@
     });
   }
 
+  function mmBadge(id) {
+    if (!g.pkg) return null;
+    var p = G.PLAYS[id], mm = G.pkgMismatch(G.FORMATIONS[p.form].pers, g.pkg);
+    if (!mm) return null;
+    var runish = p.kind === 'run' || p.kind === 'rpo' || p.kind === 'option', passish = p.kind !== 'run';
+    if ((mm.run > 0 && runish) || (mm.pass > 0 && passish)) return mm.short;
+    return null;
+  }
+  function renderPersonnel(changed) {
+    var el = $('pers');
+    if (!g || !g.pkg) { el.classList.add('hidden'); return; }
+    var P = G.PACKAGES[g.pkg], groups = [['DL', P.dl], ['LB', P.lb], ['CB', Math.min(2, P.cb)], ['NB/DB', Math.max(0, P.cb - 2)], ['S', P.s]];
+    el.style.setProperty('--c', g.opp.color === '#111111' ? '#8a8a8a' : g.opp.color);
+    el.innerHTML = '<div class="ph">Defensive personnel</div><div class="pn">' + P.label.toUpperCase() + '<span>' + P.front + '</span></div>' +
+      '<div class="groups">' + groups.filter(function (x) { return x[1] > 0; }).map(function (x) {
+        return '<span class="grp">' + x[0] + ' ' + new Array(x[1] + 1).join('<i></i>') + '</span>';
+      }).join('') + '</div>' +
+      '<div class="pl">' + esc(P.strong) + '</div><div class="pl atk">⚡ ' + esc(P.attack) + '</div>' +
+      (changed ? '<div class="pchg">↻ Substitution: they changed personnel</div>' : '');
+    el.classList.remove('hidden');
+  }
   function special(kind) {
     if (phase !== 'call') return;
     if (kind === 'timeout') { if (G.useTimeout(g)) { pbp('Timeout — new hand drawn', 'drive'); renderCall(); } return; }
     if (kind === 'kneel') { pbp('Victory formation.', 'drive'); return gameOver(); }
-    phase = 'anim'; $('controls').innerHTML = '';
+    phase = 'anim'; $('controls').innerHTML = ''; $('pers').classList.add('hidden'); clearTimeout(huddleTimer);
     if (kind === 'fg') {
       var res = G.kickFG(g);
       G.Field.kickAnim(g.ballOn, 110, res.good).then(function () {
@@ -298,7 +329,8 @@
   function choose(choice) {
     if (phase !== 'call') return;
     var p = G.PLAYS[choice.id], pers = G.FORMATIONS[p.form].pers;
-    var defId = G.chooseDefense(g, pers), look = G.makeLook(g, defId);
+    var defId = G.chooseDefense(g, pers, g.pkg), look = G.makeLook(g, defId);
+    clearTimeout(huddleTimer);
     cur = { choice: choice, card: p, defId: defId, look: look, form: p.form };
     presnap();
   }
@@ -368,6 +400,7 @@
     var animId = o.playId;
     G.Field.animatePlay(o, cur.defId, G.PLAYS[animId].form).then(function () {
       var res = G.applyOutcome(g, o);
+      g.pkg = null;
       var d = G.DEFENSES[cur.defId];
       var detail = 'Defense: <b>' + d.name + '</b> (' + d.pkg + ')' + (!cur.look.truthful ? ' — the pre-snap look was a disguise!' : '') + ' · ' + esc(o.why);
       if (o.rpoRead) detail = esc(o.rpoRead) + ' ' + detail;
@@ -379,7 +412,7 @@
       pbp(esc(o.text) + ' <span class="dd">vs ' + d.name + '</span>', cls, ddBefore);
       updateBoard();
       if (res.driveOver) return driveOver(res.reason, o);
-      renderCall();
+      renderCall(true);
     });
   }
 
@@ -418,7 +451,7 @@
         afterUserDrive(ok ? 'Touchdown and extra point.' : 'Touchdown, but the extra point missed.');
       });
     } else {
-      g.twoPoint = true; g.ballOn = 98; g.down = 1; g.dist = 2; g.nextCpuStart = 25;
+      g.twoPoint = true; g.ballOn = 98; g.down = 1; g.dist = 2; g.nextCpuStart = 25; g.pkg = null;
       G.Field.clearPlayers();
       renderCall();
     }
@@ -426,6 +459,7 @@
 
   function afterUserDrive(msg) {
     phase = 'wait';
+    g.pkg = null; $('pers').classList.add('hidden');
     g.twoPoint = false;
     updateBoard();
     var score = 'YOU ' + g.score.you + ' — ' + g.score.cpu + ' ' + g.opp.name.split(' ').slice(-1)[0].toUpperCase();
@@ -510,12 +544,14 @@
       '<ol><li><b>Call a play.</b> Your hand holds 4 cards drawn from your deck, plus 2 base plays (Inside Zone, Stick) that are always available. Used cards go to the discard pile and the deck reshuffles when empty.</li>' +
       '<li><b>Read the look.</b> After you call, the defense lines up. Safeties deep, box count and pressed corners hint at the coverage, but good teams disguise. If the look is bad, use your <b>one audible per drive</b> to switch to a base play (your card goes back to your hand).</li>' +
       '<li><b>Snap.</b> The result depends on your play vs their call: every play is built to beat certain coverages and struggles against others. Each card lists ✓ what it beats and ✗ what beats it.</li>' +
+      '<li><b>Defensive personnel.</b> Before you call, the window on the field shows which package is out there (Base, Nickel, Dime, Goal Line). Cards that create a personnel mismatch get a ⚡ badge: run heavy sets at Dime, spread Base out and throw.</li>' +
+      '<li><b>QB view.</b> By default you watch from behind the quarterback, like you\'re reading it yourself, with the All-22 overhead in the corner. Toggle views with the buttons on the field or the V key.</li>' +
       '<li><b>Scouting report.</b> Shows what this defense likes on this down and distance. Smarter opponents adapt to your recent calls, so mix it up.</li>' +
       '<li><b>Timeouts</b> (3 per game) let you redraw your whole hand.</li>' +
       '<li><b>4th down:</b> punt, kick a field goal, or go for it. After a touchdown, kick the PAT or go for two.</li>' +
       '<li><b>Win to build your playbook.</b> Each win lets you pick a new play; first wins against an opponent also give an upgrade point for your OL, QB, WR or RB. Tougher opponents unlock stronger plays.</li>' +
       '<li><b>Two-part plays</b> unlock in the College tier. Send motion or a dummy count first, see how the defense reacts, then choose between two plays. Elite defenses can still fool you.</li></ol>' +
-      '<p class="deckinfo">Keyboard: 1–6 call a play · Space to snap · A/S audible · 1/2 for option reads · F field goal · P punt · T timeout · Enter to continue.</p></div>';
+      '<p class="deckinfo">Keyboard: 1–6 call a play · V switch camera · Space to snap · A/S audible · 1/2 for option reads · F field goal · P punt · T timeout · Enter to continue.</p></div>';
   }
   function glossaryHTML() {
     var h = '<h2>Defense guide</h2><p>What each call looks like before the snap, and what beats it.</p><div class="gloss">';
@@ -548,7 +584,23 @@
   }
 
   // ---------- Input ----------
+  function applyView() {
+    var v = S.settings.view || 'qb', inset = S.settings.inset !== false;
+    G.Field.setMode(v); G.Field.setInset(inset);
+    document.querySelectorAll('.view-toggle [data-view]').forEach(function (b) {
+      var k = b.getAttribute('data-view');
+      b.classList.toggle('on', k === 'inset' ? inset : k === v);
+      if (k === 'inset') b.disabled = v !== 'qb';
+    });
+  }
+  function setView(v) {
+    if (v === 'inset') S.settings.inset = S.settings.inset === false;
+    else S.settings.view = v;
+    G.writeSave(S); applyView();
+  }
   document.addEventListener('click', function (e) {
+    var vb = e.target.closest('[data-view]');
+    if (vb) { setView(vb.getAttribute('data-view')); return; }
     var a = e.target.closest('[data-action]');
     if (a) {
       var act = a.getAttribute('data-action');
@@ -574,6 +626,7 @@
       return;
     }
     if ($('screen-game').classList.contains('hidden')) return;
+    if (k === 'v' || k === 'V') { setView((S.settings.view || 'qb') === 'qb' ? 'top' : 'qb'); return; }
     if (phase === 'call') {
       var n = parseInt(k, 10);
       if (n >= 1 && n <= G.HAND_SIZE && g.deck.hand[n - 1]) { var c = g.deck.hand[n - 1]; choose({ id: c.id, uid: c.uid }); }
@@ -598,6 +651,7 @@
   // ---------- Boot ----------
   G.Field.init($('field'));
   G.Field.setSpeed(S.settings.speed);
+  applyView();
   renderHub();
   show('screen-hub');
   if (!S.seenIntro) { S.seenIntro = true; G.writeSave(S); modal(helpHTML(), [{ label: 'Let\'s play' }], true); }
