@@ -408,7 +408,22 @@
     });
     h += '</div></div>';
     $('controls').innerHTML = h;
-    $('controls').querySelectorAll('[data-ro]').forEach(function (b) { b.addEventListener('click', function () { pickOption(b.getAttribute('data-ro')); }); });
+    var showRoutes = S.settings.routes !== false;
+    function preview(k) {
+      if (!showRoutes || phase !== 'reveal') return;
+      G.Field.setRoutes(p[k].play);
+      $('controls').querySelectorAll('[data-ro]').forEach(function (b) { b.classList.toggle('showing', b.getAttribute('data-ro') === k); });
+    }
+    $('controls').querySelectorAll('[data-ro]').forEach(function (b) {
+      var k = b.getAttribute('data-ro');
+      b.addEventListener('click', function () { pickOption(k); });
+      b.addEventListener('mouseenter', function () { preview(k); });
+      b.addEventListener('focus', function () { preview(k); });
+    });
+    if (showRoutes) {
+      $('controls').querySelector('.read-box').insertAdjacentHTML('beforeend', '<div class="deckinfo" style="margin-top:8px">Routes on the field show the highlighted option. Hover the other option to compare.</div>');
+      preview(r.suggested);
+    }
   }
   function pickOption(k) {
     if (phase !== 'reveal') return;

@@ -289,3 +289,5 @@ kbd { border-radius: 2px; }
   .post .final { font-size: 15px; }
   .field-wrap .pers { left: 0; top: 0; box-shadow: none; border-width: 0 0 0 0; border-top: 4px solid var(--c, var(--red)); }
 }
+
+.read-opt.showing { border-color: var(--pass); box-shadow: 0 0 0 1px var(--pass) inset; }
