@@ -556,17 +556,17 @@
   // ======================================================================
   // QB VIEW — perspective render from behind the quarterback
   // ======================================================================
-  var F3 = 560, HOR = 140, CAMH = 6.4, SHOULDER = 0;
-  function L3(lat) { var a = Math.abs(lat); return a <= 4 ? lat : Math.sign(lat) * (4 + (a - 4) * 0.5); }
-  var qc = { yd: 12, lat: SHOULDER };
+  var F3 = 630, HOR = 100, CAMH = 10, SHOULDER = 0;
+  function L3(lat) { return lat; } // true field width in the QB view
+  var qc = { yd: 1, lat: SHOULDER };
   function qbTarget() {
-    var yd = state.ballOn - 16.5, lat = 0;
+    var yd = state.ballOn - 24, lat = 0;
     if (state.ball) {
-      if (state.ball.yd - 16 > yd) yd = state.ball.yd - 16;
-      if (state.ball.yd - 10 < yd) yd = state.ball.yd - 10;
+      if (state.ball.yd - 23 > yd) yd = state.ball.yd - 23;
+      if (state.ball.yd - 16 < yd) yd = state.ball.yd - 16;
       if (state.ball.carried || state.ball.h) lat = Math.max(-6, Math.min(6, L3(state.ball.lat) * 0.35));
     }
-    return { yd: Math.max(-18, yd), lat: lat + SHOULDER };
+    return { yd: Math.max(-27, yd), lat: lat + SHOULDER };
   }
   function easeCams(a) {
     var ct = camTarget(); cam += (ct - cam) * a;
