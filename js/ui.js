@@ -41,14 +41,15 @@
     h += '<div class="ctop"><span>' + k.label + '</span><span class="tier">' + tierLabel(id) + (o.key ? '<kbd>' + o.key + '</kbd>' : '') + '</span></div>';
     h += '<div class="cname">' + esc(p.name) + '</div>';
     h += '<div class="cform">' + esc(p.form) + ' · ' + f.pers + ' pers.</div>';
-    if (o.badge) h += '<div class="mm">⚡ ' + esc(o.badge) + '</div>';
+    var hints = S.settings.playHints !== false || o.static;
+    if (o.badge && hints) h += '<div class="mm">⚡ ' + esc(o.badge) + '</div>';
     h += G.diagramSVG(id);
     if (p.kind === 'option') {
       h += '<div class="opts"><div><b>' + esc(p.a.label) + ':</b> ' + esc(G.PLAYS[p.a.play].name) + '</div><div><b>' + esc(p.b.label) + ':</b> ' + esc(G.PLAYS[p.b.play].name) + '</div></div>';
       if (!o.compact) h += '<div class="cdesc">' + esc(p.desc) + '</div>';
     } else {
       if (!o.compact) h += '<div class="cdesc">' + esc(p.desc) + '</div>';
-      h += '<div class="gb"><div class="g">✓ ' + esc(p.good) + '</div><div class="b">✗ ' + esc(p.bad) + '</div></div>';
+      if (hints) h += '<div class="gb"><div class="g">✓ ' + esc(p.good) + '</div><div class="b">✗ ' + esc(p.bad) + '</div></div>';
     }
     return h + '</button>';
   }
@@ -283,7 +284,7 @@
   }
 
   function mmBadge(id) {
-    if (!g.pkg) return null;
+    if (!g.pkg || S.settings.playHints === false) return null;
     var p = G.PLAYS[id], mm = G.pkgMismatch(G.FORMATIONS[p.form].pers, g.pkg);
     if (!mm) return null;
     var runish = p.kind === 'run' || p.kind === 'rpo' || p.kind === 'option', passish = p.kind !== 'run';
@@ -299,7 +300,7 @@
       '<div class="groups">' + groups.filter(function (x) { return x[1] > 0; }).map(function (x) {
         return '<span class="grp">' + x[0] + ' ' + new Array(x[1] + 1).join('<i></i>') + '</span>';
       }).join('') + '</div>' +
-      '<div class="pl">' + esc(P.strong) + '</div><div class="pl atk">⚡ ' + esc(P.attack) + '</div>' +
+      (S.settings.persHints !== false ? '<div class="pl">' + esc(P.strong) + '</div><div class="pl atk">⚡ ' + esc(P.attack) + '</div>' : '') +
       (changed ? '<div class="pchg">↻ Substitution: they changed personnel</div>' : '');
     el.classList.remove('hidden');
   }
@@ -347,10 +348,33 @@
     if (!cur.audibled && g.audibles > 0 && !cur.choice.base && G.BASE_PLAYS.indexOf(cur.choice.id) < 0) {
       G.BASE_PLAYS.forEach(function (id, i) { h += '<button class="btn ghost" data-aud="' + id + '">Audible: ' + G.PLAYS[id].name + '<kbd>' + 'AS'[i] + '</kbd></button>'; });
     }
-    h += '</div></div>';
+    h += '</div>';
+    var tg = G.targetsFor(cur.choice.id);
+    if (tg.length) {
+      if (!cur.target) cur.target = p.target;
+      var shown = G.Field.defenseFor(cur.defId, cur.look, cur.form, g.ballOn);
+      cur.mu = G.matchups(g, cur.choice.id, shown, cur.look.press ? 1 : 0.5);
+      h += '<div class="targets"><div class="th">Primary target <span>— who the QB looks to first. Off-script targets lose some timing, but a mismatch can be worth it.</span></div><div class="tgt-row">';
+      tg.forEach(function (slot, i) {
+        var m = cur.mu[slot], design = slot === p.target, depth = G.routeDepth(cur.choice.id, slot);
+        h += '<button class="tgt' + (slot === cur.target ? ' on' : '') + '" data-tgt="' + slot + '"><div class="tn">' + slot.replace('2', '') + (design ? '<small>DESIGN</small>' : '') + '</div>' +
+          '<div class="tv">vs ' + G.DEF_TYPE_NAME[m.dtype] + ' · ' + Math.round(depth) + ' yd route</div>' +
+          (S.settings.playHints !== false ? '<div class="tr ' + m.label + '">' + m.label + '</div>' : '') + '</button>';
+      });
+      h += '</div></div>';
+      G.Field.setFocus(cur.target);
+    }
+    h += '</div>';
     $('controls').innerHTML = h;
+    $('controls').querySelectorAll('[data-tgt]').forEach(function (b) { b.addEventListener('click', function () { setTarget(b.getAttribute('data-tgt')); }); });
     $('controls').querySelector('[data-ps]').addEventListener('click', snap);
     $('controls').querySelectorAll('[data-aud]').forEach(function (b) { b.addEventListener('click', function () { audible(b.getAttribute('data-aud')); }); });
+  }
+  function setTarget(slot) {
+    if (phase !== 'presnap') return;
+    cur.target = slot;
+    G.Field.setFocus(slot);
+    $('controls').querySelectorAll('[data-tgt]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-tgt') === slot); });
   }
   function audible(id) {
     if (phase !== 'presnap' || g.audibles <= 0) return;
@@ -358,7 +382,7 @@
     pbp('Audible to ' + G.PLAYS[id].name + ' (card returned to hand)', 'drive');
     cur.audibled = true;
     cur.choice = { id: id, audible: true };
-    cur.card = G.PLAYS[id]; cur.form = cur.card.form;
+    cur.card = G.PLAYS[id]; cur.form = cur.card.form; cur.target = null;
     updateBoard();
     presnap();
   }
@@ -371,7 +395,7 @@
       var r = G.motionRead(g, p, cur.defId);
       cur.read = r;
       G.Field.animateMotion(p, r.read).then(function () { reveal(); });
-    } else runPlay(cur.choice.id, {});
+    } else runPlay(cur.choice.id, { target: cur.target });
   }
   function reveal() {
     phase = 'reveal';
@@ -546,12 +570,14 @@
       '<li><b>Snap.</b> The result depends on your play vs their call: every play is built to beat certain coverages and struggles against others. Each card lists ✓ what it beats and ✗ what beats it.</li>' +
       '<li><b>Defensive personnel.</b> Before you call, the window on the field shows which package is out there (Base, Nickel, Dime, Goal Line). Cards that create a personnel mismatch get a ⚡ badge: run heavy sets at Dime, spread Base out and throw.</li>' +
       '<li><b>QB view.</b> By default you watch from behind the quarterback, like you\'re reading it yourself, with the All-22 overhead in the corner. Toggle views with the buttons on the field or the V key.</li>' +
+      '<li><b>Primary target.</b> On pass plays, pick who the QB looks to first. Each receiver shows who is lined up on him, and a slot receiver on a linebacker is a mismatch worth chasing. Throwing to a receiver other than the designed target costs a little timing. Press Q to cycle.</li>' +
+      '<li><b>Hints.</b> Turn play hints and personnel hints on or off under Settings & hints (also in the game sidebar) for a tougher, pure-read experience.</li>' +
       '<li><b>Scouting report.</b> Shows what this defense likes on this down and distance. Smarter opponents adapt to your recent calls, so mix it up.</li>' +
       '<li><b>Timeouts</b> (3 per game) let you redraw your whole hand.</li>' +
       '<li><b>4th down:</b> punt, kick a field goal, or go for it. After a touchdown, kick the PAT or go for two.</li>' +
       '<li><b>Win to build your playbook.</b> Each win lets you pick a new play; first wins against an opponent also give an upgrade point for your OL, QB, WR or RB. Tougher opponents unlock stronger plays.</li>' +
       '<li><b>Two-part plays</b> unlock in the College tier. Send motion or a dummy count first, see how the defense reacts, then choose between two plays. Elite defenses can still fool you.</li></ol>' +
-      '<p class="deckinfo">Keyboard: 1–6 call a play · V switch camera · Space to snap · A/S audible · 1/2 for option reads · F field goal · P punt · T timeout · Enter to continue.</p></div>';
+      '<p class="deckinfo">Keyboard: 1–6 call a play · V switch camera · Q cycle target · Space to snap · A/S audible · 1/2 for option reads · F field goal · P punt · T timeout · Enter to continue.</p></div>';
   }
   function glossaryHTML() {
     var h = '<h2>Defense guide</h2><p>What each call looks like before the snap, and what beats it.</p><div class="gloss">';
@@ -568,10 +594,31 @@
       [[1, 'Normal'], [2, 'Fast'], [0, 'Instant']].map(function (x) { return '<button data-speed="' + x[0] + '"' + (sp === x[0] ? ' class="on"' : '') + '>' + x[1] + '</button>'; }).join('') + '</span></div>' +
       '<div class="setting"><span>Pre-snap read step<br><span class="deckinfo">Show the defensive look and audible options before each snap</span></span><span class="seg" id="seg-presnap">' +
       '<button data-ps="1"' + (S.settings.presnap ? ' class="on"' : '') + '>On</button><button data-ps="0"' + (!S.settings.presnap ? ' class="on"' : '') + '>Off</button></span></div>' +
+      toggleRow('playHints', 'Play hints', 'Card ✓/✗ matchup notes, ⚡ mismatch badges, and target matchup ratings') +
+      toggleRow('persHints', 'Personnel hints', 'Strengths and how-to-attack advice in the defensive personnel window') +
       '<div class="setting"><span>Reset all progress</span><button class="btn red small" id="reset-btn">Reset</button></div>';
   }
+  function toggleRow(key, label, desc) {
+    var on = S.settings[key] !== false;
+    return '<div class="setting"><span>' + label + '<br><span class="deckinfo">' + desc + '</span></span><span class="seg" data-tog="' + key + '">' +
+      '<button data-v="1"' + (on ? ' class="on"' : '') + '>On</button><button data-v="0"' + (!on ? ' class="on"' : '') + '>Off</button></span></div>';
+  }
+  function refreshAfterSettings() {
+    if (!g || $('screen-game').classList.contains('hidden')) return;
+    if (g.pkg) renderPersonnel(false);
+    if (phase === 'call') renderCall();
+    else if (phase === 'presnap') presnap();
+  }
   function openSettings() {
-    modal(settingsHTML(), [{ label: 'Done' }]);
+    modal(settingsHTML(), [{ label: 'Done' }]).then(refreshAfterSettings);
+    document.querySelectorAll('[data-tog]').forEach(function (seg) {
+      seg.querySelectorAll('button').forEach(function (b) {
+        b.addEventListener('click', function () {
+          S.settings[seg.getAttribute('data-tog')] = b.getAttribute('data-v') === '1'; G.writeSave(S);
+          seg.querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x === b); });
+        });
+      });
+    });
     document.querySelectorAll('#seg-speed [data-speed]').forEach(function (b) {
       b.addEventListener('click', function () { S.settings.speed = +b.getAttribute('data-speed'); G.writeSave(S); G.Field.setSpeed(S.settings.speed); document.querySelectorAll('#seg-speed button').forEach(function (x) { x.classList.toggle('on', x === b); }); });
     });
@@ -639,6 +686,10 @@
       if (k === ' ' || k === 'Enter') { e.preventDefault(); snap(); }
       else if ((k === 'a' || k === 'A') && $('controls').querySelector('[data-aud]')) audible(G.BASE_PLAYS[0]);
       else if ((k === 's' || k === 'S') && $('controls').querySelector('[data-aud]')) audible(G.BASE_PLAYS[1]);
+      else if (k === 'q' || k === 'Q') {
+        var tl = G.targetsFor(cur.choice.id);
+        if (tl.length) setTarget(tl[(tl.indexOf(cur.target) + 1) % tl.length]);
+      }
     } else if (phase === 'reveal') {
       if (k === '1' || k === 'a' || k === 'A') pickOption('a');
       if (k === '2' || k === 'b' || k === 'B') pickOption('b');

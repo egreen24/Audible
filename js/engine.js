@@ -39,7 +39,7 @@
       points: 0,
       record: { w: 0, l: 0 },
       optionsUnlocked: false,
-      settings: { speed: 1, presnap: true, view: 'qb', inset: true },
+      settings: { speed: 1, presnap: true, view: 'qb', inset: true, playHints: true, persHints: true },
       seenIntro: false,
     };
   };
@@ -288,12 +288,20 @@
       f.fumble = clamp(0.012 + t * 0.004 - up.RB * 0.0015, 0.004, 0.03);
     } else {
       var A = attrTerm + schem + up.QB * 0.25 + up.WR * 0.25 - t * 1.0 + (mm ? mm.pass : 0) + motion * 0.5;
+      var bc = p.comp, ba = p.air, bi = p.int;
+      if (extra.altDepth !== undefined) { // off-script read: throw to a non-primary receiver
+        var dep = Math.max(2, extra.altDepth);
+        bc = 0.79 - dep * 0.013; ba = Math.max(3, dep * 0.9 + 1.5); bi = 0.015 + dep * 0.0016; A -= 0.6;
+        f.alt = true;
+      }
+      if (extra.matchup) { A += extra.matchup.value; f.matchup = extra.matchup; }
       var press = (a.rush - 5) * p.prot;
       f.A = A;
       f.sack = p.prot === 0 ? 0.008 : clamp(0.035 + 0.02 * press - up.OL * 0.007 + t * 0.01, 0.005, 0.4);
-      f.comp = clamp(p.comp + 0.035 * A - Math.max(0, press) * 0.015, 0.08, 0.95);
-      f.int = clamp(p.int * (1 - 0.1 * A) * (1 + Math.max(0, press) * 0.1), 0.003, 0.2);
-      f.air = p.air * (1 + 0.05 * A);
+      f.comp = clamp(bc + 0.035 * A - Math.max(0, press) * 0.015, 0.08, 0.95);
+      f.int = clamp(bi * (1 - 0.1 * A) * (1 + Math.max(0, press) * 0.1), 0.003, 0.2);
+      f.air = ba * (1 + 0.05 * A);
+      f.sd = extra.altDepth !== undefined ? 2 + extra.altDepth * 0.25 : p.sd;
       var toGoal = 100 - g.ballOn;
       if (toGoal < 15 && p.air > toGoal) f.air = Math.max(2, toGoal * 0.8); // red zone compresses
       f.yac = clamp((p.yacBig || 0.04) + Math.max(0, A) * 0.01 + up.WR * 0.006 - t * 0.01, 0, 0.3);
@@ -322,6 +330,59 @@
     return good ? 'Good execution.' : 'The defense won the rep.';
   }
 
+  // ---------- Receiver matchups & target priority ----------
+  var RECV_TYPE = { X: 'WR', Z: 'WR', H: 'WR', H2: 'WR', Y: 'TE', Y2: 'TE', RB: 'RB', F: 'RB' };
+  var MATCH = {
+    WR: { CB: 0, NB: 0.3, S: 1.0, LB: 2.2, OPEN: 2.5 },
+    TE: { CB: -0.3, NB: 0.4, S: 0.6, LB: 0.8, OPEN: 2.5 },
+    RB: { CB: -0.8, NB: -0.2, S: 0.6, LB: 1.6, OPEN: 2.5 },
+  };
+  G.DEF_TYPE_NAME = { CB: 'CB', NB: 'nickel DB', S: 'safety', LB: 'linebacker', OPEN: 'nobody' };
+  G.defType = function (role) {
+    if (/^CB[01]/.test(role)) return 'CB';
+    if (/^CB/.test(role)) return 'NB';
+    if (/^S/.test(role)) return 'S';
+    if (/^LB/.test(role)) return 'LB';
+    return 'DL';
+  };
+  G.targetsFor = function (playId) {
+    var p = G.PLAYS[playId];
+    if (!p || p.kind !== 'pass' || p.prot === 0) return [];
+    return Object.keys(p.routes || {}).filter(function (k) { return RECV_TYPE[k]; });
+  };
+  G.routeDepth = function (playId, slot) {
+    var r = (G.PLAYS[playId].routes || {})[slot] || [];
+    return r.reduce(function (m, pt) { return Math.max(m, pt[1]); }, 0);
+  };
+  // defList: alignment [{role, lat, yd}]; manFactor: 1 for man, 0.5 for zone
+  G.matchups = function (g, playId, defList, manFactor) {
+    var p = G.PLAYS[playId], f = G.FORMATIONS[p.form], out = {};
+    var recv = G.targetsFor(playId).sort(function (a, b) { return Math.abs(f.slots[b][0]) - Math.abs(f.slots[a][0]); });
+    var pool = defList.filter(function (d) { return /CB|S|LB/.test(G.defType(d.role)) && G.defType(d.role) !== 'DL'; }).slice();
+    var los = g.ballOn, rz = 100 - g.ballOn <= 15;
+    recv.forEach(function (slot) {
+      var pos = f.slots[slot], best = -1, bd = 1e9;
+      pool.forEach(function (d, i) {
+        var dist = Math.abs(d.lat - pos[0]) + Math.abs((d.yd - los) - 4) * 0.25;
+        if (dist < bd) { bd = dist; best = i; }
+      });
+      var dt = best >= 0 ? G.defType(pool[best].role) : 'OPEN', role = best >= 0 ? pool[best].role : null;
+      if (best >= 0) pool.splice(best, 1);
+      var rt = RECV_TYPE[slot], v = MATCH[rt][dt];
+      if (rz && rt === 'TE' && dt === 'CB') v = 1.0; // size in the red zone
+      v *= (dt === 'OPEN' ? 1 : manFactor);
+      out[slot] = { def: role, dtype: dt, value: v, label: v >= 1.0 ? 'Mismatch' : v >= 0.4 ? 'Edge' : v > -0.3 ? 'Even' : 'Tough' };
+    });
+    return out;
+  };
+  function trueMatchup(g, playId, defId, slot) {
+    if (!G.Field || !G.Field.defenseFor) return null;
+    var d = G.DEFENSES[defId];
+    var list = G.Field.defenseFor(defId, { shell: d.shell, press: d.man, blitz: d.blitz }, G.PLAYS[playId].form, g.ballOn);
+    var m = G.matchups(g, playId, list, d.a.man >= 7 ? 1 : 0.5);
+    return m[slot] || null;
+  }
+
   // Returns outcome: { kind, playId, defId, yards, type, text, why, td, turnover, first, catchAt }
   G.resolve = function (g, playId, defId, extra) {
     var p = G.PLAYS[playId];
@@ -331,6 +392,13 @@
       o.rpoRead = (sub === p.pass) ? 'Heavy box — QB pulled it and threw the glance.' : 'Light box — QB handed it off.';
       o.cardId = playId;
       return o;
+    }
+    extra = extra || {};
+    var targets = G.targetsFor(playId), tgt = null;
+    if (targets.length) {
+      tgt = (extra.target && targets.indexOf(extra.target) >= 0) ? extra.target : p.target;
+      extra.matchup = trueMatchup(g, playId, defId, tgt);
+      if (tgt !== p.target) extra.altDepth = G.routeDepth(playId, tgt);
     }
     var f = factors(p, defId, g, p.form, extra);
     var toGoal = 100 - g.ballOn, out = { playId: playId, cardId: playId, defId: defId, kind: p.kind, f: f };
@@ -350,7 +418,7 @@
         if (r < f.int) { out.type = 'int'; out.yards = 0; out.turnover = true; out.catchAt = Math.round(Math.max(3, Math.min(f.air, toGoal - 1))); }
         else if (r < f.int + (1 - f.comp)) { out.type = 'inc'; out.yards = 0; out.catchAt = Math.round(Math.max(2, Math.min(f.air, toGoal))); }
         else {
-          var air = Math.max(p.min !== undefined ? -2 : 1, Math.round(normal(f.air, p.sd * 0.5)));
+          var air = Math.max(p.min !== undefined ? -2 : 1, Math.round(normal(f.air, f.sd * 0.5)));
           var yac = Math.max(p.min !== undefined ? p.min - air : 0, Math.round(normal(p.prot === 0 ? 3 : 2.5, p.prot === 0 ? 4 : 2.5)));
           var bigC = false;
           if (rand() < f.yac) { yac += 10 + Math.round(rand() * 30); bigC = true; }
@@ -363,7 +431,14 @@
     out.gain = (out.type === 'run' || out.type === 'comp') && out.yards >= g.dist;
     var good = out.td || out.gain || (out.type !== 'inc' && out.type !== 'sack' && !out.turnover && out.yards >= Math.min(g.dist, 4));
     out.good = good;
+    out.target = tgt;
     out.why = whyText(p, defId, f, good);
+    if (f.matchup && tgt) {
+      var mu = f.matchup, who = G.DEF_TYPE_NAME[mu.dtype];
+      if (good && mu.value >= 1.0) out.why = tgt + ' won the matchup against a ' + who + ' — mismatch exploited. ' + out.why;
+      else if (!good && mu.value < -0.3) out.why = tgt + ' was blanketed by a ' + who + '. ' + out.why;
+      else if (mu.dtype === 'OPEN' && good) out.why = 'Nobody covered ' + tgt + '! ' + out.why;
+    }
     out.text = playText(p, out);
     return out;
   };

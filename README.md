@@ -23,6 +23,8 @@ Progress (unlocked plays, deck, upgrades, record) is saved in your browser's `lo
 - **The matchup:** every defensive call has attributes (box, edge, pressure, underneath, deep, man) and every play has modifiers against them. Plays are also schematically built to beat certain coverages, and certain coverages wreck them. Personnel matters too: heavy sets against Dime or spread sets against Base create mismatches.
 - **QB view:** by default you watch from behind the quarterback, so you read the safeties, box and corners yourself. An All-22 overhead inset sits in the corner. Toggle views with the buttons on the field or `V`.
 - **Defensive personnel:** the defense substitutes before you call. The personnel window on the field shows the package on the field (Base 4-3, Nickel 4-2-5, Dime 4-1-6, Goal Line 6-3-2) and how to attack it. Cards that create a mismatch get a ⚡ badge. For example, run heavy sets at Dime, or spread out Base and throw. The scouting report lists the calls they run from that package.
+- **Primary target:** on pass plays, the pre-snap panel lists every receiver with the defender lined up on him (CB, nickel DB, safety, linebacker) and a matchup rating. Pick who the QB looks to first; `Q` cycles. Throwing to someone other than the designed target costs a little timing, but a slot receiver on a linebacker can be worth it. Matchups matter more against man coverage, and a disguised coverage can change who actually covers whom.
+- **Hints:** under Settings & hints (on the hub and in the game sidebar) you can switch off play hints (✓/✗ card notes, ⚡ badges, matchup ratings) and personnel hints (package advice) for a pure-read game.
 - **Reading the defense:** after you call a play, the defense shows a pre-snap look (safety shell, box count, press or off corners, creeping linebackers). Higher-level teams disguise their looks. You get one audible per drive to switch to a base play.
 - **Adaptive AI:** defenses weight their calls by down, distance and field position, by their own style (blitz-happy, zone, man, run-stop), and by your recent tendencies. Smarter teams counter what you've been calling.
 - **Two-part plays:** these unlock after you beat the 6th opponent. Motion, a shift or a dummy count makes the defense show its hand (man or zone, blitz or not, box count, safety shell). Then you pick one of two plays. Elite defenses can still fool the read.
@@ -44,4 +46,4 @@ Add an entry to `P` in `js/data.js`. Give it a formation, a `kind` (`run`, `pass
 
 ## Controls
 
-`1`–`6` call a play · `V` switch camera · `Space` snap · `A`/`S` audible · `1`/`2` choose a two-part option · `F` field goal · `P` punt · `T` timeout · `Enter` continue
+`1`–`6` call a play · `V` switch camera · `Q` cycle target · `Space` snap · `A`/`S` audible · `1`/`2` choose a two-part option · `F` field goal · `P` punt · `T` timeout · `Enter` continue

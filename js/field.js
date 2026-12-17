@@ -50,7 +50,9 @@
       requestAnimationFrame(step);
     })();
   }
-  G.Field.clearPlayers = function () { state.offense = []; state.defense = []; state.ball = null; state.trail = []; state.label = null; state.carrier = null; state.picker = null; draw(); };
+  G.Field.setFocus = function (role) { state.focus = role; draw(); };
+  G.Field.clearPlayers = function () {
+    state.focus = null; state.offense = []; state.defense = []; state.ball = null; state.trail = []; state.label = null; state.carrier = null; state.picker = null; draw(); };
 
   // ---------- Formation & alignment ----------
   G.Field.offenseFor = function (formName, ballOn) {
@@ -105,7 +107,7 @@
     state.offense = G.Field.offenseFor(formName, state.ballOn);
     state.defense = G.Field.defenseFor(defId, look, formName, state.ballOn);
     state.ball = { lat: 0, yd: state.ballOn, carried: null };
-    state.trail = []; state.label = null; state.carrier = null; state.picker = null;
+    state.trail = []; state.label = null; state.carrier = null; state.picker = null; state.focus = null;
     draw();
     return G.Field.boxCount(state.defense);
   };
@@ -257,7 +259,7 @@
       off0.forEach(function (pl) {
         if (pl.role !== 'QB' && !/OL/.test(pl.role)) paths[pl.role] = timed(routePts(pl.role, pl), 0, o.type === 'sack' ? 0.6 : 0.85);
       });
-      var tgt = p.target, tStart = find(off0, tgt);
+      var tgt = o.target || p.target, tStart = find(off0, tgt);
       var tPts = routePts(tgt, tStart);
       var throwT = p.prot === 0 ? 0.28 : (p.prot === 1 ? 0.34 : (p.prot === 2 ? 0.42 : 0.5)), arriveT = throwT + (p.prot === 0 ? 0.1 : 0.16);
       var qbEnd = paths.QB[paths.QB.length - 1];
@@ -469,6 +471,7 @@
         ctx.fillText(p.role.replace('2', ''), x, y + 0.5);
       }
       if (state.carrier === p.role) ring(x, y, '#f7d038');
+      else if (state.focus === p.role) ring(x, y, '#4fb3ff');
     });
     // ball
     if (state.ball) {
@@ -636,8 +639,8 @@
     var ghost = off && p.role === 'QB' && !(state.carrier === 'QB');
     ctx.save(); if (ghost) ctx.globalAlpha = 0.55;
     ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(x, y, w * 0.7, w * 0.2, 0, 0, Math.PI * 2); ctx.fill();
-    if (state.carrier === p.role || state.picker === p.role) {
-      ctx.strokeStyle = state.picker === p.role ? '#ff5a5a' : '#f7d038'; ctx.lineWidth = Math.max(2, s * 0.09);
+    if (state.carrier === p.role || state.picker === p.role || (off && state.focus === p.role)) {
+      ctx.strokeStyle = state.picker === p.role ? '#ff5a5a' : (state.carrier === p.role ? '#f7d038' : '#4fb3ff'); ctx.lineWidth = Math.max(2, s * 0.09);
       ctx.beginPath(); ctx.ellipse(x, y, w * 0.95, w * 0.3, 0, 0, Math.PI * 2); ctx.stroke();
     }
     // legs
@@ -725,7 +728,7 @@
       var ang = (j / 11) * Math.PI * 2;
       off.push({ role: r, lat: -15 + Math.sin(ang) * 2.4, yd: LOS - 2 + Math.cos(ang) * 1.6 });
     });
-    state.offense = off; state.defense = def; state.ball = { lat: 0, yd: LOS }; state.carrier = null; state.picker = null; state.label = null; state.trail = [];
+    state.offense = off; state.defense = def; state.ball = { lat: 0, yd: LOS }; state.focus = null; state.carrier = null; state.picker = null; state.label = null; state.trail = [];
     panCamera();
   };
 
