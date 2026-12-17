@@ -42,6 +42,7 @@
       '<span class="cost">' + (c.unplayable ? '×' : c.cost) + '</span><span class="rar">' + ({ s: '', c: '●', u: '●●', r: '●●●', x: '' }[c.rar]) + '</span>' +
       '<div class="nm">' + esc(c.name) + '</div><div class="ty">' + D.TYPE_LABEL[c.type].toUpperCase() + (isPlay ? ' · ' + D.TAG_LABEL[c.tag].toUpperCase() : '') + (c.quick ? ' · QUICK' : '') + '</div>' +
       '<div class="art">' + GLYPH[isPlay ? c.tag : c.type] + '</div><div class="tx">' + esc(D.cardText(inst)) + '</div>' +
+      (c.req ? '<div class="fits">Fits ' + D.REQ_LABEL[c.req] + (c.slow ? ' (not Quick)' : '') + '</div>' : '') + (o.why ? '<div class="why">' + esc(o.why) + '</div>' : '') +
       (o.price !== undefined ? '<div class="price">' + o.price + ' coins</div>' : '') + (o.key ? '<span class="key">' + o.key + '</span>' : '') + '</' + tag + '>';
   }
   function topbar() {
@@ -56,7 +57,7 @@
     return '<div class="kv"><b>Rating</b><span>' + o.rating + '</span><b>Style</b><span>' + D.STYLES[o.style].label + '</span>' +
       '<b>To win</b><span>Score ' + o.target + ' points in ' + o.drives + ' drives. Drives start at your own ' + o.start + '.</span>' +
       (o.stout ? '<b>Defense</b><span>Every play loses ' + o.stout + ' yard' + (o.stout > 1 ? 's' : '') + '.</span>' : '') +
-      (o.disguise ? '<b>Disguise</b><span>' + Math.round(o.disguise * 100) + '% of their calls are hidden until you use a Motion that reveals.</span>' : '') +
+      '<b>Disguise</b><span>' + (o.disguise ? 'Their look is a lie about ' + Math.round(o.disguise * 100) + '% of the time.' : 'Their look is always honest.') + '</span>' +
       (o.trait ? '<b>' + D.TRAITS[o.trait].name + '</b><span>' + D.TRAITS[o.trait].text + '</span>' : '') + '</div>';
   }
 
@@ -105,6 +106,36 @@
     if (fd !== null && fd < 100) h += '<div class="fd" style="left:' + P(fd) + '%"></div>';
     return h + '<div class="ball" id="ball" style="left:' + P(ballOn) + '%"></div>' + (extra || '');
   }
+  function lookSVG(intent, revealed) {
+    var lk = intent.look, P = D.PACKAGES[intent.pkg], W = 270, LOS = 104, s = '', i;
+    function dot(x, d, cls) { s += '<rect class="' + (cls || 'd') + '" x="' + (x - 5) + '" y="' + (LOS - d * 5.2 - 5) + '" width="10" height="10"/>'; }
+    for (i = 0; i < 5; i++) s += '<rect class="o" x="' + (W / 2 - 34 + i * 14) + '" y="' + (LOS + 4) + '" width="10" height="10"/>';
+    s += '<rect class="o" x="' + (W / 2 - 5) + '" y="' + (LOS + 18) + '" width="10" height="8"/><line class="l" x1="6" x2="' + (W - 6) + '" y1="' + (LOS + 1) + '" y2="' + (LOS + 1) + '"/>';
+    for (i = 0; i < P.dl; i++) dot(W / 2 + (i - (P.dl - 1) / 2) * 17, 1);
+    var creep = lk.tell && lk.tell.indexOf('creeping toward') >= 0, wide = lk.tell && lk.tell.indexOf('wide') >= 0;
+    if (wide) { s = s.replace(/<rect class="d"[^>]*>/, ''); dot(W / 2 - 52, 1); }
+    for (i = 0; i < P.lb; i++) dot(W / 2 + (i - (P.lb - 1) / 2) * 30, creep ? 2.2 : 4.5);
+    var cd = lk.corners === 'press' ? 1.4 : (lk.tell && lk.tell.indexOf('cushion') >= 0 ? 9 : 6.5);
+    dot(22, cd); dot(W - 22, cd);
+    for (i = 2; i < P.cb; i++) dot(i % 2 ? W / 2 - 78 : W / 2 + 78, lk.corners === 'press' ? 1.6 : 5);
+    if (P.s === 2) {
+      var deep = lk.tell && lk.tell.indexOf('very deep') >= 0 ? 17 : 13;
+      if (lk.shell === 2) { dot(W / 2 - 55, deep); dot(W / 2 + 55, lk.tell && lk.tell.indexOf('creeping down') >= 0 ? 9.5 : deep); }
+      else if (lk.shell === 1) { dot(W / 2, 14); dot(W / 2 + 44, lk.box > P.box ? 3.4 : 7.5); }
+      else { dot(W / 2 - 40, 6); dot(W / 2 + 40, 6); }
+    }
+    return '<svg class="looksvg" viewBox="0 0 ' + W + ' 134">' + s + '</svg>';
+  }
+  function guideHTML() {
+    var h = '<h2>READING THE DEFENSE</h2><p>You see their personnel and how they line up, not their call. Several calls share a look, so weigh the clues against their style and the down and distance. Extra tells show up only some of the time.</p><div class="guide">';
+    Object.keys(D.INTENTS).forEach(function (k) {
+      var it = D.INTENTS[k], L = it.look;
+      h += '<div><b>' + it.name + '</b><span class="muted">Usually: ' + L.pk.map(function (p) { return D.PACKAGES[p].name; }).join(' or ') + ' · ' + D.SHELL[L.pk[0] === 'Goal' ? 0 : L.shell].toLowerCase() + ' · corners ' + (L.corners === 'press' ? 'pressed' : 'off') + (L.box ? ' · extra man in the box' : '') +
+        (L.tell ? '<br>Tell' + (L.tell[1] < 1 ? ' (sometimes)' : '') + ': ' + L.tell[0].toLowerCase() : '') + '</span>' + it.desc + '</div>';
+    });
+    h += '</div><p class="muted">Personnel: ' + Object.keys(D.PACKAGES).map(function (k) { return '<b>' + D.PACKAGES[k].name + '</b> ' + D.PACKAGES[k].desc; }).join(' ') + '</p>';
+    return h;
+  }
   function ydLabel(y) { return y === 50 ? 'the 50' : y < 50 ? 'your ' + y : 'their ' + (100 - y); }
   R.battle = function () {
     var b = B, o = b.opp, it = D.INTENTS[b.intent.id], toGoal = 100 - b.ballOn, sp = D.stagedPlay(b), fg = D.fgInfo(b);
@@ -115,9 +146,12 @@
       '<div class="score"><b>' + b.score + '</b> / ' + o.target + '<span>POINTS NEEDED · DRIVE ' + b.drive + ' OF ' + o.drives + '</span></div>' +
       '<div class="dd">' + ['', '1ST', '2ND', '3RD', '4TH'][b.down] + ' & ' + (b.dist >= toGoal ? 'GOAL' : b.dist) + '<span>Ball on ' + ydLabel(b.ballOn) + '</span></div></div>';
     h += '<div class="field" id="field">' + fieldHTML(b.ballOn, b.ballOn, b.ballOn + b.dist) + '</div>';
-    h += '<div class="mid"><div class="panel intent' + (b.revealed ? '' : ' hid') + '"><h3>DEFENSE IS SHOWING</h3>';
-    if (b.revealed) h += '<span class="ic">' + it.icon + '</span><div class="nm">' + it.name.toUpperCase() + '</div><div>' + it.desc + '</div>';
-    else h += '<span class="ic">?</span><div class="nm">DISGUISED</div><div class="muted">Play a Motion that says "Reveal" to see their real call. Projections assume Base Defense until then.</div>';
+    var lk = b.intent.look, pk = D.PACKAGES[b.intent.pkg];
+    h += '<div class="mid"><div class="panel intent' + (b.revealed ? '' : ' hid') + '"><h3>THE DEFENSE <button class="link" data-a="guide">What am I looking at?</button></h3>' + lookSVG(b.intent, b.revealed) +
+      '<div class="pk">' + pk.name.toUpperCase() + ' <span>' + pk.front + '</span></div><div class="muted" style="font-size:12px">' + pk.desc + '</div>';
+    if (b.revealed) h += '<div class="nm">CALL: ' + it.name.toUpperCase() + '</div><div>' + it.desc + '</div>';
+    else h += '<ul class="look"><li>' + D.SHELL[lk.shell] + '</li><li>Corners ' + (lk.corners === 'press' ? 'pressed up' : 'playing off') + '</li><li>' + lk.box + ' in the box</li>' + (lk.tell ? '<li class="tell">' + lk.tell + '</li>' : '') + '</ul>' +
+      '<div class="muted" style="font-size:12px">Their call is yours to read' + (o.disguise ? ', and this look is a lie about ' + Math.round(o.disguise * 100) + '% of the time' : '') + '. A Motion that says "Reveal" shows it.</div>';
     h += '<div class="stacks"><span class="stack" title="Ground: +1 each time you call a run. Play-action cards spend it for big bonuses.">GROUND<b>' + b.ground + '</b></span>' +
       '<span class="stack" title="Air: +1 each time you throw deep. Every run and screen gains +1 yard per Air.">AIR<b>' + b.air + '</b></span>' +
       Object.keys(b.powers).map(function (k) { return '<span class="stack" title="' + esc(D.cardText({ id: k })) + '">' + cname(k).toUpperCase() + '</span>'; }).join('') + '</div></div>';
@@ -126,19 +160,20 @@
     if (ev) {
       if (ev.sack) h += '<div class="big bad">BLITZ WILL SACK YOU: -7 YARDS, -3 MORALE</div><div class="notes">Use a Quick pass, Max Protect, Hot Route, or run the ball.</div>';
       else {
-        h += '<div class="big ' + (ev.yards >= b.dist ? 'good' : '') + '">PROJECTED: ' + (ev.pct !== null ? ev.pct + '% FOR ' : '') + ev.yards + ' YDS' + (ev.yards >= toGoal ? ' · TOUCHDOWN' : ev.yards >= b.dist ? ' · 1ST DOWN' : '') + '</div>';
-        h += '<div class="notes">' + (b.revealed ? '' : 'Assumes Base Defense: their call is disguised. ') + (ev.hawk && ev.pct !== null && b.revealed ? '<span class="bad">An incompletion may be intercepted.</span> ' : '') + esc(ev.notes.join(' · ')) + '</div>';
+        h += '<div class="big ' + (ev.yards >= b.dist ? 'good' : '') + '">' + (b.revealed ? 'PROJECTED: ' : 'ON PAPER: ') + (ev.pct !== null ? ev.pct + '% FOR ' : '') + ev.yards + ' YDS' + (ev.yards >= toGoal ? ' · TOUCHDOWN' : ev.yards >= b.dist ? ' · 1ST DOWN' : '') + '</div>';
+        h += '<div class="notes">' + (b.revealed ? '' : '<b class="gold">Before their call takes effect.</b> ') + (ev.hawk && ev.pct !== null && b.revealed ? '<span class="bad">An incompletion may be intercepted.</span> ' : '') + esc(ev.notes.join(' · ')) + '</div>';
       }
     }
     h += '</div></div></div>';
-    h += '<div class="ctl"><div class="energy" title="Energy. Refills to 3 every down.">' + b.energy + '</div>' +
+    h += '<div class="ctl"><div class="energy" title="Energy: 2 per down, 3 on 1st down. 1 unspent energy carries over to the next down.">' + b.energy + '</div>' +
       '<button class="btn big" data-a="snap"' + (sp ? '' : ' disabled') + '>Snap<kbd>Space</kbd></button>' +
       '<button class="btn ghost" data-a="scramble" title="A free 2-yard outside run, always available">Scramble (free)</button>' +
       (fg.ok ? '<button class="btn blue" data-a="fg">Field goal ' + fg.dist + ' yd · ' + fg.pct + '%</button>' : '') +
       (b.down === 4 ? '<button class="btn ghost" data-a="punt" title="Ends the drive with no morale loss">Punt</button>' : '') +
       '<span class="sp"></span><div class="piles">Draw ' + b.draw.length + ' · Discard ' + b.discard.length + (b.exhaust.length ? ' · Exhausted ' + b.exhaust.length : '') + '<br>Unused cards are discarded after the snap</div></div>';
     h += '<div class="hand">' + b.hand.map(function (c, i) {
-      return cardHTML(c, { attr: 'data-a="play" data-v="' + c.uid + '"', disabled: !D.canPlay(b, c), key: i < 9 ? i + 1 : '' }); }).join('') + '</div></div>';
+      var why = D.whyNot(b, c);
+      return cardHTML(c, { attr: 'data-a="play" data-v="' + c.uid + '"', disabled: !!why, why: why && why !== 'Unplayable' ? why : null, key: i < 9 ? i + 1 : '' }); }).join('') + '</div></div>';
     return h;
   };
   R.reward = function () {
@@ -219,10 +254,11 @@
     return '<div class="help"><h2>HOW TO PLAY</h2><ul>' +
       '<li><b>The season.</b> Pick a path through each league\'s map: games, tougher Rival games, shops, rest areas and events, ending in a championship. Win four leagues to win the run.</li>' +
       '<li><b>A game.</b> Score the target number of points within the listed number of drives. Each down is one turn.</li>' +
-      '<li><b>A down.</b> You draw 5 cards and get 3 energy. Stack as many cards as you can afford, with exactly one <b>Play</b>, then Snap. Unused cards are discarded and you draw a fresh hand next down.</li>' +
-      '<li><b>Card types.</b> <b>Plays</b> gain yards. <b>Motions</b> and <b>Boosts</b> modify the play. <b>Powers</b> last the whole game.</li>' +
-      '<li><b>Read the defense.</b> The defense shows its call before you choose. Each call punishes some plays and rewards others: run at a Two-Deep Shell, throw deep over a Stacked Box, throw Quick against a Blitz.</li>' +
-      '<li><b>Disguise.</b> Better teams hide their call. A Motion that says "Reveal" shows it.</li>' +
+      '<li><b>A down.</b> You draw 5 cards. You get <b>2 energy</b>, or 3 on a 1st down, and 1 unspent energy carries over. Build a call around exactly one <b>Play</b>, then Snap. Unused cards are discarded.</li>' +
+      '<li><b>Card types.</b> <b>Plays</b> gain yards. <b>Motions</b> and <b>Boosts</b> modify the play, and each only fits certain plays: a lead block needs a run, a double move needs a deep pass. At most two Motions per down. <b>Powers</b> last the whole game.</li>' +
+      '<li><b>More energy.</b> Earn first downs, leave energy unspent, or use cards like Hurry Up, Check With Me and Sideline Adjustments, and Stars like the Veteran Center.</li>' +
+      '<li><b>Read the defense.</b> You see their personnel package and how they line up: safeties, corners, box count, and sometimes a tell. You do not see the call. Work it out: two-high safeties usually mean a Two-Deep Shell or Soft Zone, pressed corners mean Press Man or a Blitz. The projection shows your play on paper until the call is known.</li>' +
+      '<li><b>Reveal and disguise.</b> A Motion that says "Reveal" shows the real call before you commit. Better teams line up in a look that lies.</li>' +
       '<li><b>Ground and Air.</b> Every run builds Ground, which play-action cards spend for big bonuses. Every deep pass builds Air, which adds a yard to all your runs and screens.</li>' +
       '<li><b>Morale</b> is your health. Sacks, turnovers and losing games drain it. Losing a championship ends the season.</li>' +
       '<li><b>Between games.</b> Wins pay coins and a choice of card. Rivals and bosses award Stars, permanent bonuses for the run. Each season earns XP that unlocks new cards for later seasons.</li></ul>' +
@@ -262,7 +298,7 @@
       else if (res.type === 'inc') { title = 'INCOMPLETE'; cls = 'bad'; }
       else if (res.td) { title = 'TOUCHDOWN! +7'; cls = 'good'; }
       else { title = (res.yards > 0 ? '+' + res.yards + ' YARDS' : res.yards === 0 ? 'NO GAIN' : res.yards + ' YARDS') + (res.first ? ' · 1ST DOWN' : ''); cls = res.first || res.yards >= 5 ? 'good' : res.yards <= 1 ? 'bad' : ''; }
-      sub.push(e.card.name + ' vs ' + D.INTENTS[res.intent].name + (res.wasHidden ? ' (it was disguised)' : ''));
+      sub.push(e.card.name + ' vs ' + D.INTENTS[res.intent].name + (res.lied && res.wasHidden ? ' (their look was a lie)' : ''));
       if (res.penalty) sub.push('Penalty flag -' + res.penalty);
       if (res.driveOver === 'downs') sub.push('Turnover on downs');
       if (res.driveOver === 'safety') sub.push('Safety');
@@ -285,6 +321,7 @@
   }
   function act(a, v) {
     if (a === 'help') return modal(helpHTML(), [{ label: 'Got it' }], true);
+    if (a === 'guide') return modal(guideHTML(), [{ label: 'Close' }], true);
     if (a === 'title') return go('title');
     if (a === 'collection') return go('collection');
     if (a === 'continue') { run = ST.run; return go('map'); }

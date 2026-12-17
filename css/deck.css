@@ -119,3 +119,17 @@ button.card:hover:not(:disabled) { transform: translateY(-6px); border-color: va
 .help li { margin: 6px 0; color: #cdd6ea; }
 .kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 10px 0; } .kv b { color: var(--gold); }
 @media (max-width: 700px) { .logo { font-size: 30px; } .card { width: 136px; } }
+
+.card .fits { font-size: 10px; color: var(--k); margin-top: 5px; font-weight: 800; }
+.card .why { font-size: 10px; color: #ff9c9c; margin-top: 4px; font-weight: 800; }
+.card:disabled { opacity: .55; }
+.link { background: none; border: 0; color: var(--blue); font: 600 11px 'Inter'; text-decoration: underline; padding: 0; margin-left: 8px; }
+.looksvg { width: 100%; background: #1f8f2e; border: 3px solid #000; margin-bottom: 8px; image-rendering: pixelated; }
+.looksvg .d { fill: #ff5a5a; stroke: #000; stroke-width: 2; } .looksvg .o { fill: #f4f1e8; stroke: #000; stroke-width: 2; opacity: .8; } .looksvg .l { stroke: #3aa0ff; stroke-width: 3; }
+.intent { border-color: var(--line); } .intent.hid { border-style: solid; }
+.intent .pk { font-family: var(--pixel); font-size: 13px; margin: 2px 0 4px; } .intent .pk span { font-size: 9px; color: var(--muted); }
+.intent .nm { color: var(--red); margin: 10px 0 6px; }
+.look { margin: 8px 0; padding-left: 18px; font-weight: 600; } .look .tell { color: var(--gold); }
+.guide { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .guide div { background: var(--panel2); padding: 10px; font-size: 12.5px; } .guide b { display: block; font: 700 16px var(--display); } .guide span { display: block; font-size: 11.5px; margin-bottom: 5px; }
+@media (max-width: 700px) { .guide { grid-template-columns: 1fr; } }
+.mid { grid-template-columns: 320px 1fr; }

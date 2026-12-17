@@ -125,7 +125,7 @@
     return b;
   };
   D.startDrive = function (b) {
-    b.drive++; b.ballOn = b.opp.start; b.down = 1; b.dist = 10; b.driveRuns = 0; b.firstOfDrive = true;
+    b.drive++; b.ballOn = b.opp.start; b.down = 1; b.dist = 10; b.driveRuns = 0; b.firstOfDrive = true; b.bank = 0;
     if (b.opp.trait === 'crowd') b.draw.splice(ri(b.draw.length + 1), 0, D.inst('flag'));
     if (b.opp.trait === 'mono') b.draw.splice(ri(b.draw.length + 1), 0, D.inst('fatigue'));
     D.startDown(b);
@@ -148,13 +148,19 @@
     }
     return pickW(w);
   };
+  D.makeLook = function (callId, pkg) {
+    var L = D.INTENTS[callId].look, P = D.PACKAGES[pkg];
+    return { pkg: pkg, shell: P.s ? L.shell : 0, corners: L.corners, box: P.box + (L.box || 0), tell: L.tell && rand() < L.tell[1] ? L.tell[0] : null };
+  };
   D.startDown = function (b) {
     b.staged = []; b.turn = { motions: 0 };
-    var hidden = rand() < b.opp.disguise;
-    if (b.powers.film) hidden = false;
-    if (b.firstOfDrive && D.has(b.run, 'scout')) hidden = false;
-    b.intent = { id: D.pickIntent(b), hidden: hidden }; b.revealed = !hidden;
-    b.energy = 3 + (b.down === 1 && D.has(b.run, 'center') ? 1 : 0) + b.bonusEnergy; b.bonusEnergy = 0;
+    var id = D.pickIntent(b), it = D.INTENTS[id], pkg = pick(it.look.pk);
+    var lie = !!it.fake && !b.powers.film && rand() < b.opp.disguise;
+    b.intent = { id: id, pkg: pkg, lie: lie, look: D.makeLook(lie ? pick(it.fake) : id, pkg) };
+    b.revealed = b.firstOfDrive && D.has(b.run, 'scout');
+    var bank = Math.min(b.bank || 0, D.has(b.run, 'cond') ? 3 : 1);
+    b.energy = 2 + (b.down === 1 ? 1 : 0) + (b.down === 1 && D.has(b.run, 'center') ? 1 : 0) + (b.powers.sideline || 0) + b.bonusEnergy + bank;
+    b.banked = bank; b.bonusEnergy = 0; b.bank = 0;
     D.draw(b, 5 + (b.powers.tempo || 0) + (b.down === 1 && D.has(b.run, 'bench') ? 1 : 0));
     b.firstOfDrive = false;
   };
@@ -173,13 +179,31 @@
   };
   function stagedPlay(b) { for (var i = 0; i < b.staged.length; i++) if (D.def(b.staged[i]).type === 'play') return b.staged[i]; return null; }
   D.stagedPlay = stagedPlay;
-  D.canPlay = function (b, inst) {
-    var c = D.def(inst);
-    if (c.unplayable) return false;
-    var refund = 0, sp = stagedPlay(b);
-    if (c.type === 'play' && sp) refund = D.def(sp).cost;
-    return b.energy + refund >= c.cost;
+  function accepts(mod, play) { return (!mod.req || D.REQ[mod.req].indexOf(play.tag) >= 0) && !(mod.slow && play.quick); }
+  function clash(a, c) { return (a.excl && a.excl.indexOf(c.id) >= 0) || (c.excl && c.excl.indexOf(a.id) >= 0); }
+  // Why a card can't be added to the current call (null if it can).
+  D.whyNot = function (b, inst) {
+    var c = D.def(inst), sp = stagedPlay(b), i, m;
+    if (c.unplayable) return 'Unplayable';
+    if (b.energy + (c.type === 'play' && sp ? D.def(sp).cost : 0) < c.cost) return 'Not enough energy';
+    if (c.type === 'power') return null;
+    var mods = b.staged.filter(function (s) { return D.def(s).type !== 'play'; }).map(D.def);
+    if (c.type === 'play') {
+      for (i = 0; i < mods.length; i++) if (!accepts(mods[i], c)) return 'Does not fit with ' + mods[i].name;
+      return null;
+    }
+    if (c.type === 'motion' && b.turn.motions >= 2) return 'Only two motions per down';
+    for (i = 0; i < mods.length; i++) if (clash(mods[i], c)) return 'Cannot combine with ' + mods[i].name;
+    if (sp && !accepts(c, D.def(sp))) return c.slow && D.def(sp).quick && (!c.req || D.REQ[c.req].indexOf(D.def(sp).tag) >= 0) ? 'Not with a Quick pass' : 'Only works with ' + D.REQ_LABEL[c.req];
+    if (!sp && c.req) {
+      for (i = 0; i < mods.length; i++) {
+        m = mods[i];
+        if (m.req && !D.REQ[m.req].some(function (t) { return D.REQ[c.req].indexOf(t) >= 0; })) return 'Cannot combine with ' + m.name;
+      }
+    }
+    return null;
   };
+  D.canPlay = function (b, inst) { return !D.whyNot(b, inst); };
   D.playCard = function (b, cardUid) {
     var i, inst = null;
     for (i = 0; i < b.hand.length; i++) if (b.hand[i].uid === cardUid) inst = b.hand[i];
@@ -234,6 +258,9 @@
     if (x.short && D.has(run, 'slot')) x.flat += 2;
     if (x.run && b.driveRuns === 0 && D.has(run, 'horse')) { x.flat += 4; x.notes.push('Workhorse +4'); }
     if ((x.run || x.screen) && b.air) { x.flat += b.air; x.notes.push('Air stacks +' + b.air); }
+    var pk = D.PACKAGES[b.intent.pkg];
+    if (x.run && pk.run) { x.flat += pk.run; x.notes.push(pk.name + ' ' + (pk.run > 0 ? '+' : '') + pk.run); }
+    if (x.pass && pk.pass) { x.pct += pk.pass; x.notes.push(pk.name + ' ' + (pk.pass > 0 ? '+' : '') + pk.pass + '%'); }
     var st = b.opp.stout + (x.run && b.opp.trait === 'stout' ? 1 : 0);
     if (st) { x.flat -= st; x.notes.push('Tough defense -' + st); }
     var m = it.m, im = x.tag === 'run-opt' ? Math.max(m['run-in'] || 1, m['run-out'] || 1) : (m[x.tag] || 1), ip = (it.p[x.tag] || 0);
@@ -263,6 +290,7 @@
     else if (b.drivesLeft <= 0) b.over = 'loss';
   }
   function cleanup(b) {
+    b.bank = b.energy;
     b.staged.forEach(function (s) { if (s.id === 'scramble') return; delete s.locked; (D.def(s).exhaust ? b.exhaust : b.discard).push(s); });
     b.staged = [];
     b.discard = b.discard.concat(b.hand); b.hand = [];
@@ -271,7 +299,7 @@
   D.snap = function (b) {
     var ev = D.evalPlay(b);
     if (!ev) return null;
-    var res = { ev: ev, intent: b.intent.id, wasHidden: !b.revealed, type: 'gain', yards: 0, morale: 0, from: b.ballOn }, c = ev.card;
+    var res = { ev: ev, intent: b.intent.id, wasHidden: !b.revealed, lied: b.intent.lie, type: 'gain', yards: 0, morale: 0, from: b.ballOn }, c = ev.card;
     if (ev.sack) {
       res.type = 'sack'; res.yards = -7;
       if (!ev.safe && !D.has(b.run, 'iron')) res.morale += hurt(b, 3);
@@ -300,7 +328,7 @@
       b.ballOn += net; res.net = net;
       if (b.ballOn >= 100) { b.ballOn = 100; b.score += 7; res.td = true; endDrive(b, res, 'td'); }
       else if (b.ballOn <= 0) { b.ballOn = 1; res.morale += hurt(b, 4); endDrive(b, res, 'safety'); }
-      else if (net >= b.dist) { res.first = true; b.down = 1; b.dist = Math.min(10, 100 - b.ballOn); if (b.powers.momentum) b.bonusEnergy = 1; }
+      else if (net >= b.dist) { res.first = true; b.down = 1; b.dist = Math.min(10, 100 - b.ballOn); if (b.powers.momentum) b.bonusEnergy += 1; }
       else { b.down++; b.dist -= net; if (b.down > 4) { res.morale += hurt(b, 2); endDrive(b, res, 'downs'); } }
     }
     res.to = b.ballOn;
