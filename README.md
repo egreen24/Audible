@@ -1,52 +1,54 @@
-# AUDIBLE — a football play-calling deckbuilder
+# AUDIBLE
 
-You're the offensive coordinator. Read the defense, call the play, and build your playbook as you climb a 12-team ladder from high school to legend.
+Two football games in one repo. Pure HTML, CSS and JavaScript, with no build step and no dependencies.
 
-Pure HTML, CSS and JavaScript. No build step and no dependencies.
+- **AUDIBLE** (`index.html`) is a roguelike deckbuilder in the style of Slay the Spire.
+- **AUDIBLE Sim** (`sim/index.html`) is the earlier, more realistic play-calling game with the retro QB view. It's linked from the main menu.
 
 ## Play it
 
-**Locally:** open `index.html` in any modern browser (double-click works).
+**Locally:** open `index.html` in any modern browser.
 
-**On GitHub Pages:**
-1. Push this folder to a GitHub repository. `index.html` must be at the repo root.
-2. In the repo, go to **Settings → Pages**.
-3. Under **Build and deployment**, set **Source** to *Deploy from a branch*. Pick `main` and `/ (root)`, then save.
-4. After a minute the game is live at `https://<your-username>.github.io/<repo-name>/`.
+**On GitHub Pages:** push to GitHub, then go to **Settings → Pages**, set **Source** to *Deploy from a branch*, and pick `main` and `/ (root)`. The deckbuilder is at the site root and the sim at `/sim/`.
 
-Progress (unlocked plays, deck, upgrades, record) is saved in your browser's `localStorage`.
+Progress is saved in your browser's `localStorage`.
 
-## How it works
+## AUDIBLE, the deckbuilder
 
-- **Games:** you get 6 possessions. The opponent's drives are simulated between yours, and their strength and your field position shape their scoring. Ties go to overtime.
-- **Your hand:** 4 cards drawn from your deck, plus two base plays (Inside Zone, Stick) that are always available. Played cards are discarded, and the deck reshuffles when empty. Timeouts (3 per game) redraw your hand.
-- **The matchup:** every defensive call has attributes (box, edge, pressure, underneath, deep, man) and every play has modifiers against them. Plays are also schematically built to beat certain coverages, and certain coverages wreck them. Personnel matters too: heavy sets against Dime or spread sets against Base create mismatches.
-- **QB view:** by default you watch from behind the quarterback, so you read the safeties, box and corners yourself. An All-22 overhead inset sits in the corner. Toggle views with the buttons on the field or `V`.
-- **Defensive personnel:** the defense substitutes before you call. The personnel window on the field shows the package on the field (Base 4-3, Nickel 4-2-5, Dime 4-1-6, Goal Line 6-3-2) and how to attack it. Cards that create a mismatch get a ⚡ badge. For example, run heavy sets at Dime, or spread out Base and throw. The scouting report lists the calls they run from that package.
-- **Routes before the snap:** once you call a play, its routes are drawn on the field in both views: blue for the QB's first read, yellow for other receivers, orange for the ball carrier on a run. This can be switched off in Settings & hints.
-- **Primary target and progression:** on pass plays, the pre-snap panel lists every receiver with the defender lined up on him and a matchup rating. Pick the QB's first read (`Q` cycles). After the snap each receiver gets open or stays covered based on the play call, the coverage and his matchup. If the first read is covered, the QB works through the other receivers and throws to whoever is open; if nobody is, he throws it away or forces it. A better QB gets through more reads. Defenders in the animation cover each receiver as tightly as the result says.
-- **Screens** are caught behind the line of scrimmage; the yards come after the catch.
-- **Retro look:** the QB view is drawn at low resolution with pixel-art players, a run cycle, scanlines and pixel type.
-- **Hints:** under Settings & hints (on the hub and in the game sidebar) you can switch off play hints (✓/✗ card notes, ⚡ badges, matchup ratings) and personnel hints (package advice) for a pure-read game.
-- **Reading the defense:** after you call a play, the defense shows a pre-snap look (safety shell, box count, press or off corners, creeping linebackers). Higher-level teams disguise their looks. You get one audible per drive to switch to a base play.
-- **Adaptive AI:** defenses weight their calls by down, distance and field position, by their own style (blitz-happy, zone, man, run-stop), and by your recent tendencies. Smarter teams counter what you've been calling.
-- **Two-part plays:** these unlock after you beat the 6th opponent. Motion, a shift or a dummy count makes the defense show its hand (man or zone, blitz or not, box count, safety shell). Then you pick one of two plays. Elite defenses can still fool the read.
-- **Progression:** every win lets you pick 1 of 3 new plays. A first win against an opponent also earns an upgrade point (OL, QB, WR, RB). Stronger play tiers unlock as you climb. Edit your deck (8–16 cards, at most 2 copies of each) in the Playbook.
+**A season (run).** Climb four leagues: High School, College, Pro and Legend. Each league is a branching map. You choose your path through games, Rival games, shops, rest areas and events, ending in a championship. Lose a championship, or run out of morale, and the season ends.
 
-## Files
+**A game.** Score the target number of points within a set number of drives. Each down is one turn.
+
+**A down.** You draw 5 cards and get 3 energy. Stack as many cards as you can afford, with exactly one Play, then snap. Unused cards are discarded.
+
+- **Plays** gain yards: inside and outside runs, short and deep passes, screens. Passes have a completion chance.
+- **Motions** reveal the defense and add bonuses.
+- **Boosts** modify the play: lead blocks, play action, double moves, max protection, hot routes.
+- **Powers** last the whole game.
+
+**The defense.** Before you choose, the defense shows its call, like an enemy intent. Each call punishes some plays and rewards others: a Stacked Box stuffs runs but gives up the deep ball, a Two-Deep Shell does the reverse, and a Blitz sacks any pass that isn't Quick or protected. Better teams disguise their call until a Motion reveals it.
+
+**Ground and Air.** Every run builds Ground, which play-action cards spend for big bonuses. Every deep pass builds Air, which adds a yard to all runs and screens. Running sets up the pass, and throwing deep opens the run.
+
+**Morale** is your health. Sacks, interceptions, turnovers on downs and lost games drain it.
+
+**Between games.** Wins pay coins and a choice of card. Shops sell cards and Stars and can cut a card from your deck. Rest areas heal morale or upgrade a card. Rivals and championships award Stars, which are permanent bonuses for the run.
+
+**Between seasons.** Each season earns XP, which unlocks new cards that can appear in later seasons.
+
+### Files
 
 ```
-index.html        page shell and screens
-css/style.css     styles
-js/data.js        formations, plays, defenses, opponents  ← tweak balance here
-js/engine.js      resolution, defensive AI, drives, rewards, save
-js/field.js       canvas renderer: QB view (3D) + All-22, formations, animations, card diagrams
-js/ui.js          screens, game flow, keyboard controls
+index.html     page shell
+css/deck.css   styles
+js/cards.js    cards, defensive calls, stars, opponents   ← tweak balance here
+js/run.js      engine: maps, battles, rewards, save (no DOM)
+js/app.js      screens and input
+sim/           AUDIBLE Sim (the realistic game)
 ```
 
-### Adding a play
-Add an entry to `P` in `js/data.js`. Give it a formation, a `kind` (`run`, `pass`, `rpo` or `option`), numbers, `mods`, `beats`/`loses`, and `routes`, which are `[lateral, depth]` points per formation slot. Then add its id to a tier in `G.CARD_TIERS`. It will show up in rewards automatically.
+To add a card, add a `C(...)` entry in `js/cards.js`. Give it a `lock` number (1–5) to make it an unlock, or leave that out to have it available from the first season.
 
-## Controls
+After changing a file, bump the `?v=` number on its link in `index.html` so browsers fetch the new version.
 
-`1`–`6` call a play · `V` switch camera · `Q` cycle target · `Space` snap · `A`/`S` audible · `1`/`2` choose a two-part option · `F` field goal · `P` punt · `T` timeout · `Enter` continue
+Keys: `1`–`9` play a card · `Space` snap · `S` scramble
