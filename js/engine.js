@@ -289,19 +289,13 @@
     } else {
       var A = attrTerm + schem + up.QB * 0.25 + up.WR * 0.25 - t * 1.0 + (mm ? mm.pass : 0) + motion * 0.5;
       var bc = p.comp, ba = p.air, bi = p.int;
-      if (extra.altDepth !== undefined) { // off-script read: throw to a non-primary receiver
-        var dep = Math.max(2, extra.altDepth);
-        bc = 0.79 - dep * 0.013; ba = Math.max(3, dep * 0.9 + 1.5); bi = 0.015 + dep * 0.0016; A -= 0.6;
-        f.alt = true;
-      }
-      if (extra.matchup) { A += extra.matchup.value; f.matchup = extra.matchup; }
       var press = (a.rush - 5) * p.prot;
       f.A = A;
       f.sack = p.prot === 0 ? 0.008 : clamp(0.035 + 0.02 * press - up.OL * 0.007 + t * 0.01, 0.005, 0.4);
       f.comp = clamp(bc + 0.035 * A - Math.max(0, press) * 0.015, 0.08, 0.95);
       f.int = clamp(bi * (1 - 0.1 * A) * (1 + Math.max(0, press) * 0.1), 0.003, 0.2);
       f.air = ba * (1 + 0.05 * A);
-      f.sd = extra.altDepth !== undefined ? 2 + extra.altDepth * 0.25 : p.sd;
+      f.sd = p.sd; f.press = press;
       var toGoal = 100 - g.ballOn;
       if (toGoal < 15 && p.air > toGoal) f.air = Math.max(2, toGoal * 0.8); // red zone compresses
       f.yac = clamp((p.yacBig || 0.04) + Math.max(0, A) * 0.01 + up.WR * 0.006 - t * 0.01, 0, 0.3);
@@ -383,6 +377,46 @@
     return m[slot] || null;
   }
 
+  G.screenCatch = function (playId) {
+    var p = G.PLAYS[playId], r = (p.routes || {})[p.target] || [], idx = 0;
+    for (var i = 0; i < r.length; i++) if (r[i][1] < 0) idx = i;
+    return { idx: idx, depth: r.length ? Math.min(-1, r[idx][1]) : -2 };
+  };
+  var OPEN_T = -0.4;
+  function progression(g, p, playId, defId, f, extra, targets) {
+    var d = G.DEFENSES[defId], mus = {};
+    if (G.Field && G.Field.defenseFor) {
+      var list = G.Field.defenseFor(defId, { shell: d.shell, press: d.man, blitz: d.blitz }, p.form, g.ballOn);
+      mus = G.matchups(g, playId, list, d.a.man >= 7 ? 1 : 0.5);
+    }
+    var primary = (extra.target && targets.indexOf(extra.target) >= 0) ? extra.target : p.target, info = {};
+    targets.forEach(function (slot) {
+      var designed = slot === p.target, dep = Math.max(2, G.routeDepth(playId, slot)), e;
+      if (designed) e = { bc: p.comp, ba: p.air, bi: p.int, sd: p.sd };
+      else e = { bc: 0.79 - dep * 0.013, ba: Math.max(3, dep * 0.9 + 1.5), bi: 0.015 + dep * 0.0016, sd: 2 + dep * 0.25 };
+      e.dep = dep; e.mu = mus[slot]; e.designed = designed;
+      e.open = f.A + (mus[slot] ? mus[slot].value : 0) + (designed ? 0 : -0.6) + normal(0, 1.2);
+      info[slot] = e;
+    });
+    var order = [primary];
+    if (p.target !== primary) order.push(p.target);
+    targets.forEach(function (sl) { if (order.indexOf(sl) < 0) order.push(sl); });
+    var maxReads = clamp(3 + Math.floor(g.up.QB / 2) - (f.press >= 6 ? 1 : 0), 2, 5);
+    var res = { info: info, primary: primary, target: primary, reads: 1 };
+    if (info[primary].open >= OPEN_T) return res;
+    var best = primary, bi = 0, n = Math.min(order.length, maxReads);
+    for (var i = 1; i < n; i++) if (info[order[i]].open > info[best].open) { best = order[i]; bi = i; }
+    // a receiver running wide open is hard to miss, even late in the progression
+    for (i = n; i < order.length; i++) {
+      if (info[order[i]].open >= 2 && info[order[i]].open > info[best].open && rand() < 0.7 + g.up.QB * 0.05) { best = order[i]; bi = i; }
+    }
+    res.reads = Math.max(n, bi + 1);
+    if (info[best].open >= OPEN_T) { res.target = best; res.reads = bi + 1; return res; }
+    res.none = true; res.target = best;
+    if (rand() < 0.4) res.forced = true;
+    return res;
+  }
+
   // Returns outcome: { kind, playId, defId, yards, type, text, why, td, turnover, first, catchAt }
   G.resolve = function (g, playId, defId, extra) {
     var p = G.PLAYS[playId];
@@ -394,12 +428,7 @@
       return o;
     }
     extra = extra || {};
-    var targets = G.targetsFor(playId), tgt = null;
-    if (targets.length) {
-      tgt = (extra.target && targets.indexOf(extra.target) >= 0) ? extra.target : p.target;
-      extra.matchup = trueMatchup(g, playId, defId, tgt);
-      if (tgt !== p.target) extra.altDepth = G.routeDepth(playId, tgt);
-    }
+    var targets = G.targetsFor(playId), tgt = p.kind === 'pass' ? p.target : null, info = null;
     var f = factors(p, defId, g, p.form, extra);
     var toGoal = 100 - g.ballOn, out = { playId: playId, cardId: playId, defId: defId, kind: p.kind, f: f };
     if (p.kind === 'run') {
@@ -410,18 +439,50 @@
       y = Math.round(y);
       if (rand() < f.fumble) { out.type = 'fumble'; out.yards = Math.min(y, Math.max(0, Math.round(y / 2))); out.turnover = true; }
       else { out.type = 'run'; out.yards = y; out.big = big; }
-    } else {
-      var r = rand();
-      if (r < f.sack) { out.type = 'sack'; out.yards = -Math.round(4 + rand() * 5); }
+    } else if (p.prot === 0) {
+      // Screens: caught behind the line, everything after that is the run.
+      var sc = G.screenCatch(playId), r0 = rand();
+      out.catchAt = sc.depth; out.catchIdx = sc.idx;
+      if (r0 < f.sack) { out.type = 'sack'; out.yards = -Math.round(4 + rand() * 4); }
       else {
-        r = rand();
-        if (r < f.int) { out.type = 'int'; out.yards = 0; out.turnover = true; out.catchAt = Math.round(Math.max(3, Math.min(f.air, toGoal - 1))); }
-        else if (r < f.int + (1 - f.comp)) { out.type = 'inc'; out.yards = 0; out.catchAt = Math.round(Math.max(2, Math.min(f.air, toGoal))); }
+        r0 = rand();
+        if (r0 < f.int) { out.type = 'int'; out.yards = 0; out.turnover = true; }
+        else if (r0 < f.int + (1 - f.comp)) { out.type = 'inc'; out.yards = 0; out.incKind = rand() < 0.5 ? 'drop' : 'breakup'; }
         else {
-          var air = Math.max(p.min !== undefined ? -2 : 1, Math.round(normal(f.air, f.sd * 0.5)));
-          var yac = Math.max(p.min !== undefined ? p.min - air : 0, Math.round(normal(p.prot === 0 ? 3 : 2.5, p.prot === 0 ? 4 : 2.5)));
-          var bigC = false;
-          if (rand() < f.yac) { yac += 10 + Math.round(rand() * 30); bigC = true; }
+          var tot = Math.round(normal(f.air, f.sd * 0.5) + normal(3, 4)), bigS = false;
+          if (rand() < f.yac) { tot += 10 + Math.round(rand() * 30); bigS = true; }
+          out.type = 'comp'; out.yards = Math.max(p.min !== undefined ? p.min : -3, tot); out.big = bigS;
+        }
+      }
+    } else {
+      // Dropback pass: the QB works through a progression.
+      var pr = progression(g, p, playId, defId, f, extra, targets);
+      info = pr.info; tgt = pr.target;
+      out.open = {}; for (var sl in info) out.open[sl] = info[sl].open;
+      out.reads = pr.reads; out.primary = pr.primary;
+      var ti = info[tgt], press = Math.max(0, f.press), r = rand();
+      var sackP = f.sack + (pr.reads - 1) * 0.02 * (1 + press / 4) + (pr.none ? 0.05 : 0);
+      if (r < sackP) { out.type = 'sack'; out.yards = -Math.round(4 + rand() * 5); out.held = pr.reads > 1 || pr.none; }
+      else if (pr.none && !pr.forced) { out.type = 'inc'; out.yards = 0; out.throwaway = true; out.incKind = 'throwaway'; out.catchAt = 6; }
+      else {
+        var dep = ti.dep, O = ti.open;
+        var comp = clamp(ti.bc + 0.05 * O - press * 0.015, 0.08, 0.95);
+        if (O >= 2) comp = Math.max(comp, 0.93 - dep * 0.006);       // wide open: rarely missed
+        if (O <= -1) comp = Math.min(comp, 0.38);                    // blanketed
+        var pInt = clamp(ti.bi * (1 - 0.12 * O) * (1 + press * 0.1) * (pr.forced ? 1.7 : 1) * (O >= 2 ? 0.4 : 1), 0.002, 0.25);
+        var airM = ti.ba * (1 + 0.05 * O);
+        if (!ti.designed) airM = Math.min(airM, dep + 2);
+        if (toGoal < 15 && airM > toGoal) airM = Math.max(2, toGoal * 0.8);
+        out.forced = pr.forced;
+        r = rand();
+        if (r < pInt) { out.type = 'int'; out.yards = 0; out.turnover = true; out.catchAt = Math.round(Math.max(3, Math.min(airM, toGoal - 1))); }
+        else if (r < pInt + (1 - comp)) {
+          out.type = 'inc'; out.yards = 0; out.catchAt = Math.round(Math.max(2, Math.min(airM, toGoal)));
+          out.incKind = O >= 1 ? (rand() < 0.5 ? 'drop' : 'overthrow') : 'breakup';
+        } else {
+          var air = Math.max(1, Math.round(normal(airM, ti.sd * 0.5)));
+          var yac = Math.max(0, Math.round(normal(2.5 + (O >= 2 ? 1.5 : 0), 2.5))), bigC = false;
+          if (rand() < f.yac + (O >= 2 ? 0.05 : 0)) { yac += 10 + Math.round(rand() * 30); bigC = true; }
           out.type = 'comp'; out.catchAt = Math.min(air, toGoal); out.yards = air + yac; out.big = bigC;
         }
       }
@@ -433,11 +494,16 @@
     out.good = good;
     out.target = tgt;
     out.why = whyText(p, defId, f, good);
-    if (f.matchup && tgt) {
-      var mu = f.matchup, who = G.DEF_TYPE_NAME[mu.dtype];
-      if (good && mu.value >= 1.0) out.why = tgt + ' won the matchup against a ' + who + ' — mismatch exploited. ' + out.why;
-      else if (!good && mu.value < -0.3) out.why = tgt + ' was blanketed by a ' + who + '. ' + out.why;
-      else if (mu.dtype === 'OPEN' && good) out.why = 'Nobody covered ' + tgt + '! ' + out.why;
+    if (info && tgt) {
+      var mu = info[tgt].mu, who = mu ? G.DEF_TYPE_NAME[mu.dtype] : 'defender', Ot = info[tgt].open, pre = '';
+      if (out.throwaway) pre = 'Nobody came open, so the QB threw it away. ';
+      else if (out.type === 'sack' && out.held) pre = 'Nobody came open and the QB held the ball too long. ';
+      else if (out.type === 'sack') pre = '';
+      else if (out.forced) pre = 'Nobody was open and the QB forced it to ' + tgt + '. ';
+      else if (out.reads > 1) pre = 'QB came off ' + out.primary + ' (covered) and found ' + tgt + (Ot >= 2 ? ' wide open. ' : ' open. ');
+      else if (Ot >= 2) pre = tgt + ' was wide open' + (mu && mu.value >= 1 ? ' against a ' + who : '') + '. ';
+      else if (mu && mu.value >= 1 && good) pre = tgt + ' won the matchup against a ' + who + '. ';
+      out.why = pre + out.why;
     }
     out.text = playText(p, out);
     return out;
@@ -454,7 +520,12 @@
       case 'fumble': return p.name + ': FUMBLE! The defense recovers.';
       case 'sack': return p.name + ': SACKED for a loss of ' + yd(o.yards) + '.';
       case 'int': return p.name + ': INTERCEPTED!';
-      case 'inc': return p.name + ': pass falls incomplete.';
+      case 'inc':
+        if (o.incKind === 'throwaway') return p.name + ': nobody open — thrown away.';
+        if (o.incKind === 'drop') return p.name + ': dropped by ' + (o.target || 'the receiver') + '. Incomplete.';
+        if (o.incKind === 'overthrow') return p.name + ': overthrown. Incomplete.';
+        if (o.incKind === 'breakup') return p.name + ': pass broken up. Incomplete.';
+        return p.name + ': pass falls incomplete.';
       case 'comp':
         if (o.td) return p.name + ': TOUCHDOWN! ' + yd(o.yards) + ' catch and run to the end zone.';
         if (o.yards <= 0) return p.name + ': caught but dropped for ' + (o.yards < 0 ? 'a loss of ' + yd(o.yards) : 'no gain') + '.';

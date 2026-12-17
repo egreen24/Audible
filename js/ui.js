@@ -354,7 +354,7 @@
       if (!cur.target) cur.target = p.target;
       var shown = G.Field.defenseFor(cur.defId, cur.look, cur.form, g.ballOn);
       cur.mu = G.matchups(g, cur.choice.id, shown, cur.look.press ? 1 : 0.5);
-      h += '<div class="targets"><div class="th">Primary target <span>— who the QB looks to first. Off-script targets lose some timing, but a mismatch can be worth it.</span></div><div class="tgt-row">';
+      h += '<div class="targets"><div class="th">Primary target <span>— the first read. If that receiver is covered, the QB works through the others.</span></div><div class="tgt-row">';
       tg.forEach(function (slot, i) {
         var m = cur.mu[slot], design = slot === p.target, depth = G.routeDepth(cur.choice.id, slot);
         h += '<button class="tgt' + (slot === cur.target ? ' on' : '') + '" data-tgt="' + slot + '"><div class="tn">' + slot.replace('2', '') + (design ? '<small>DESIGN</small>' : '') + '</div>' +
