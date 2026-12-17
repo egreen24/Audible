@@ -339,6 +339,7 @@
     phase = 'presnap';
     setBanner(null);
     var box = G.Field.showPresnap(cur.form, cur.defId, cur.look);
+    if (S.settings.routes !== false && cur.card.kind !== 'option') G.Field.setRoutes(cur.choice.id);
     cur.box = box;
     if (!S.settings.presnap && !(cur.card.kind === 'option')) { G.Field.wait(350).then(snap); $('controls').innerHTML = ''; return; }
     var p = cur.card, h = '<div class="presnap"><div><div class="calln">Your call: <b style="color:var(--text)">' + esc(p.name) + '</b> · ' + esc(p.form) + ' · ' + G.PERS_LABEL[G.FORMATIONS[p.form].pers] + '</div>' +
@@ -567,6 +568,7 @@
       '<p>You are the offensive coordinator. Each game you get <b>' + G.DRIVES + ' possessions</b>; the opponent\'s drives are simulated between yours. Outscore them to win.</p>' +
       '<ol><li><b>Call a play.</b> Your hand holds 4 cards drawn from your deck, plus 2 base plays (Inside Zone, Stick) that are always available. Used cards go to the discard pile and the deck reshuffles when empty.</li>' +
       '<li><b>Read the look.</b> After you call, the defense lines up. Safeties deep, box count and pressed corners hint at the coverage, but good teams disguise. If the look is bad, use your <b>one audible per drive</b> to switch to a base play (your card goes back to your hand).</li>' +
+      '<li><b>Routes.</b> Once you call a play, its routes are drawn on the field before the snap: blue for the QB\'s first read, yellow for the other receivers, orange for the ball carrier on a run. Compare them with where the defenders are standing.</li>' +
       '<li><b>Snap.</b> The result depends on your play vs their call: every play is built to beat certain coverages and struggles against others. Each card lists ✓ what it beats and ✗ what beats it.</li>' +
       '<li><b>Defensive personnel.</b> Before you call, the window on the field shows which package is out there (Base, Nickel, Dime, Goal Line). Cards that create a personnel mismatch get a ⚡ badge: run heavy sets at Dime, spread Base out and throw.</li>' +
       '<li><b>QB view.</b> By default you watch from behind the quarterback, like you\'re reading it yourself, with the All-22 overhead in the corner. Toggle views with the buttons on the field or the V key.</li>' +
@@ -595,6 +597,7 @@
       '<div class="setting"><span>Pre-snap read step<br><span class="deckinfo">Show the defensive look and audible options before each snap</span></span><span class="seg" id="seg-presnap">' +
       '<button data-ps="1"' + (S.settings.presnap ? ' class="on"' : '') + '>On</button><button data-ps="0"' + (!S.settings.presnap ? ' class="on"' : '') + '>Off</button></span></div>' +
       toggleRow('playHints', 'Play hints', 'Card ✓/✗ matchup notes, ⚡ mismatch badges, and target matchup ratings') +
+      toggleRow('routes', 'Show routes before the snap', 'Draw the called play\'s routes on the field during the pre-snap read') +
       toggleRow('persHints', 'Personnel hints', 'Strengths and how-to-attack advice in the defensive personnel window') +
       '<div class="setting"><span>Reset all progress</span><button class="btn red small" id="reset-btn">Reset</button></div>';
   }

@@ -51,8 +51,37 @@
     })();
   }
   G.Field.setFocus = function (role) { state.focus = role; draw(); };
+  // Pre-snap route overlay for the called play
+  G.Field.setRoutes = function (playId) {
+    state.routes = null;
+    var p = playId && G.PLAYS[playId];
+    if (p && p.kind === 'rpo') {
+      var rn = G.PLAYS[p.run], ps = G.PLAYS[p.pass], rr = {};
+      for (var k in ps.routes) rr[k] = ps.routes[k];
+      rr.RB = rn.routes.RB;
+      p = { kind: 'combo', routes: rr, carrier: 'RB', target: ps.target };
+    }
+    if (p && p.routes) {
+      var LOS = state.ballOn, list = [];
+      state.offense.forEach(function (pl) {
+        var r = p.routes[pl.role];
+        if (!r || !r.length) return;
+        var pts = [{ lat: pl.lat, yd: pl.yd }].concat(r.map(function (q) { return { lat: q[0], yd: Math.min(109, LOS + q[1]) }; }));
+        var kind = (p.kind !== 'pass' && p.carrier === pl.role) ? 'run' : (p.kind === 'run' ? 'blk' : 'rt');
+        list.push({ role: pl.role, pts: pts, kind: kind, target: p.target === pl.role });
+      });
+      state.routes = { list: list, hasFocus: p.kind === 'pass' || p.kind === 'combo' };
+    }
+    draw();
+  };
+  function routeColor(r) {
+    if (r.kind === 'run') return '#ff9f43';
+    if (r.kind === 'blk') return 'rgba(255,255,255,0.45)';
+    var key = state.focus ? state.focus === r.role : r.target;
+    return key ? '#4fd0ff' : '#ffe66b';
+  }
   G.Field.clearPlayers = function () {
-    state.focus = null; state.offense = []; state.defense = []; state.ball = null; state.trail = []; state.label = null; state.carrier = null; state.picker = null; draw(); };
+    state.focus = null; state.routes = null; state.offense = []; state.defense = []; state.ball = null; state.trail = []; state.label = null; state.carrier = null; state.picker = null; draw(); };
 
   // ---------- Formation & alignment ----------
   G.Field.offenseFor = function (formName, ballOn) {
@@ -107,7 +136,7 @@
     state.offense = G.Field.offenseFor(formName, state.ballOn);
     state.defense = G.Field.defenseFor(defId, look, formName, state.ballOn);
     state.ball = { lat: 0, yd: state.ballOn, carried: null };
-    state.trail = []; state.label = null; state.carrier = null; state.picker = null; state.focus = null;
+    state.trail = []; state.label = null; state.carrier = null; state.picker = null; state.focus = null; state.routes = null;
     draw();
     return G.Field.boxCount(state.defense);
   };
@@ -155,6 +184,7 @@
 
   // ---------- Motion / fake-snap reveal ----------
   G.Field.animateMotion = function (card, read) {
+    state.routes = null;
     var off0 = snapshot(state.offense), def0 = snapshot(state.defense), LOS = state.ballOn;
     var moves = {}; // role -> {lat, yd} target (offense)
     var dmoves = {};
@@ -211,6 +241,7 @@
   // ---------- Play animation ----------
   // o: outcome from G.resolve; trueDef: alignment for actual call
   G.Field.animatePlay = function (o, defId, formName) {
+    state.routes = null;
     var p = G.PLAYS[o.playId], LOS = state.ballOn;
     var off0 = snapshot(state.offense), def0 = snapshot(state.defense);
     var trueDef = G.Field.defenseFor(defId, { shell: G.DEFENSES[defId].shell, press: G.DEFENSES[defId].man, blitz: G.DEFENSES[defId].blitz }, formName, LOS);
@@ -511,6 +542,15 @@
       state.trail.forEach(function (p) { ctx.lineTo(X(p.yd), Y(p.lat)); });
       ctx.stroke(); ctx.setLineDash([]);
     }
+    // routes
+    if (state.routes) state.routes.list.forEach(function (r) {
+      var col = routeColor(r), n = r.pts.length;
+      ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = r.kind === 'blk' ? 2 : 3.5; ctx.lineJoin = 'round';
+      ctx.beginPath(); ctx.moveTo(X(r.pts[0].yd), Y(r.pts[0].lat));
+      for (var i = 1; i < n; i++) ctx.lineTo(X(r.pts[i].yd), Y(r.pts[i].lat));
+      ctx.stroke();
+      arrowHead(X(r.pts[n - 2].yd), Y(r.pts[n - 2].lat), X(r.pts[n - 1].yd), Y(r.pts[n - 1].lat), 9);
+    });
     // players
     state.defense.forEach(function (p) {
       var x = X(p.yd), y = Y(p.lat);
@@ -547,6 +587,14 @@
       ctx.fillStyle = LB.big ? '#f7d038' : '#fff'; ctx.fillText(LB.text, lx, ly);
     }
     if (!inset) scanlines();
+  }
+  function arrowHead(x1, y1, x2, y2, size) {
+    var dx = x2 - x1, dy = y2 - y1, n = Math.hypot(dx, dy);
+    if (n < 0.5) return;
+    dx /= n; dy /= n;
+    ctx.beginPath(); ctx.moveTo(x2 + dx * size, y2 + dy * size);
+    ctx.lineTo(x2 - dy * size * 0.7, y2 + dx * size * 0.7); ctx.lineTo(x2 + dy * size * 0.7, y2 - dx * size * 0.7);
+    ctx.closePath(); ctx.fill();
   }
   function ring(x, y, color) {
     ctx.strokeStyle = color; ctx.lineWidth = 2.5;
@@ -702,6 +750,15 @@
       ctx.beginPath(); ctx.moveTo(base.x, base.y); ctx.lineTo(cb.x, cb.y); ctx.moveTo(lu.x, lu.y); ctx.lineTo(ru.x, ru.y);
       ctx.moveTo(lu.x, lu.y); ctx.lineTo(lt.x, lt.y); ctx.moveTo(ru.x, ru.y); ctx.lineTo(rt.x, rt.y); ctx.stroke();
     }
+    if (state.routes) state.routes.list.forEach(function (r) {
+      var col = routeColor(r), n = r.pts.length, wy = r.kind === 'blk' ? 0.16 : 0.3, i;
+      for (i = 1; i < n; i++) gline(r.pts[i - 1].lat, r.pts[i - 1].yd, r.pts[i].lat, r.pts[i].yd, 'rgba(0,0,0,0.55)', wy + 0.22);
+      for (i = 1; i < n; i++) gline(r.pts[i - 1].lat, r.pts[i - 1].yd, r.pts[i].lat, r.pts[i].yd, col, wy);
+      if (r.pts[n - 1].yd - qc.yd > 1.5 && r.pts[n - 2].yd - qc.yd > 1.5) {
+        var a = gp(r.pts[n - 2].lat, r.pts[n - 2].yd), b = gp(r.pts[n - 1].lat, r.pts[n - 1].yd);
+        ctx.fillStyle = col; arrowHead(a.x, a.y, b.x, b.y, Math.max(9, b.s * 0.75));
+      }
+    });
     var items = [];
     state.defense.forEach(function (p) { items.push({ p: p, team: 'def', z: p.yd - qc.yd }); });
     state.offense.forEach(function (p) { items.push({ p: p, team: 'off', z: p.yd - qc.yd }); });
@@ -820,7 +877,7 @@
       var ang = (j / 11) * Math.PI * 2;
       off.push({ role: r, lat: -15 + Math.sin(ang) * 2.4, yd: LOS - 2 + Math.cos(ang) * 1.6 });
     });
-    state.offense = off; state.defense = def; state.ball = { lat: 0, yd: LOS }; state.focus = null; state.carrier = null; state.picker = null; state.label = null; state.trail = [];
+    state.offense = off; state.defense = def; state.ball = { lat: 0, yd: LOS }; state.focus = null; state.routes = null; state.carrier = null; state.picker = null; state.label = null; state.trail = [];
     panCamera();
   };
 

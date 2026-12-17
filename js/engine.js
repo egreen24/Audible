@@ -39,7 +39,7 @@
       points: 0,
       record: { w: 0, l: 0 },
       optionsUnlocked: false,
-      settings: { speed: 1, presnap: true, view: 'qb', inset: true, playHints: true, persHints: true },
+      settings: { speed: 1, presnap: true, view: 'qb', inset: true, playHints: true, persHints: true, routes: true },
       seenIntro: false,
     };
   };
