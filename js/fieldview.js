@@ -79,50 +79,115 @@
       var l = pts[pts.length - 1]; return { lat: l[1], yd: l[2] };
     };
   }
+  // ---- Play designs. Waypoints are [lateral, yards past the line]; 'Y' means "wherever the play ends". ----
+  // Start spots: X (-22), H (-14, slot), Y (8, tight end), Z (22), QB (0,-4), RB (0,-6.5).
+  var RUNS = {
+    dive:     { car: 'RB', path: [[1, -2], [1.5, 'Y']] },
+    wear:     { car: 'RB', path: [[-1, -2], [-1.5, 'Y']] },
+    power:    { car: 'RB', path: [[-1, -5], [3.5, -1], [4, 'Y']], o: { Y: [[6, 0.5], [5, 2]], H: [[-10, -1.5], [3, -1.5], [4, 2]] } },
+    counter:  { car: 'RB', path: [[-2.5, -5.5], [-1, -5], [3.5, -1], [4, 'Y']], o: { Y: [[9, 1], [10, 3]], QB: [[-1.5, -4.5], [-5, -7]] } },
+    sneak:    { car: 'QB', path: [[0, -1], [0.3, 'Y']], o: { RB: [[0, -3], [0.5, 0]] } },
+    rpo:      { car: 'RB', path: [[-1, -2.5], [-1.5, 'Y']], o: { H: [[-14, 3], [-8, 8]], QB: [[-0.8, -4.3], [-1.5, -5]] } },
+    draw:     { car: 'RB', delay: 0.3, path: [[0, -6], [0.5, -2], [0.5, 'Y']], o: { QB: [[0, -6.5], [-1.5, -7]], X: [[-22, 14]], Z: [[22, 14]], H: [[-14, 12]], Y: [[8, 10]] } },
+    sweep:    { car: 'RB', path: [[8, -5.5], [15, -1.5], [17, 'Y']], o: { Y: [[11, 1], [13, 3]], Z: [[21, 3], [19, 6]] } },
+    stretch:  { car: 'RB', path: [[6, -5], [11, -1], [12.5, 'Y']], o: { Y: [[11, 0.5], [13, 3]] } },
+    toss:     { car: 'RB', path: [[-8, -7], [-16, -2], [-18, 'Y']], o: { H: [[-16, 1], [-17, 4]], X: [[-21, 3], [-19, 6]], QB: [[-1, -4.5], [2, -6]] } },
+    option:   { car: 'RB', path: [[6, -6], [13, -4], [15, -1], [16, 'Y']], o: { QB: [[5, -3.5], [9, -2], [9.5, 0]], Y: [[11, 1], [13, 4]] } },
+    reverse:  { car: 'Z', path: [[12, -5], [-6, -5.5], [-16, -2], [-19, 'Y']], o: { RB: [[6, -5.5], [12, -3], [14, -1]], QB: [[2, -5], [4, -6], [0, -7]], H: [[-16, 2], [-17, 5]], X: [[-21, 4], [-19, 7]] } },
+    scramble: { car: 'QB', delay: 0.25, path: [[0, -7], [9, -4], [12, 'Y']], o: { X: [[-21, 4], [-12, 9]], Z: [[21, 8], [20, 6.5]], H: [[-14, 3], [-7, 7]], Y: [[8, 5.5]], RB: [[-3, -6], [-9, 0]] } },
+  };
+  var PASSES = {
+    slant:     { tgt: 'Z', r: { Z: [[21, 2], [13, 7]], X: [[-21, 2], [-13, 7]], H: [[-14, 2], [-8, 6]], Y: [[8, 4], [9, 4.2]], RB: [[4, -5], [9, -1]] } },
+    checkdown: { tgt: 'RB', r: { RB: [[3, -5], [6, 0], [7, 2]], X: [[-22, 14]], Z: [[22, 14]], H: [[-14, 8], [-8, 10]], Y: [[8, 8], [4, 10]] } },
+    curl:      { tgt: 'Z', r: { Z: [[21, 9], [19.5, 7.5]], X: [[-21, 9], [-19.5, 7.5]], H: [[-14, 2], [-22, 3]], Y: [[8, 11]], RB: [[4, -5], [11, 0.5]] } },
+    mesh:      { tgt: 'H', r: { H: [[-13, 2], [0, 5], [12, 5.5]], Y: [[7, 2], [0, 4], [-10, 4.5]], X: [[-22, 20]], Z: [[22, 10], [25, 17]], RB: [[4, -5], [10, 2], [12, 11]] } },
+    paboot:    { tgt: 'Y', qb: [[-1, -5], [5, -7.5], [10, -6.5]], r: { Y: [[8, 2], [16, 6]], X: [[-21, 8], [0, 12], [10, 13]], Z: [[22, 19]], H: [[-14, 4], [-15, 5]], RB: [[-2, -3.5], [-5, -1]] } },
+    screen:    { tgt: 'RB', behind: true, r: { RB: [[4, -7], [9, -3.5]], X: [[-22, 15]], Z: [[22, 13]], H: [[-14, 11]], Y: [[8, 1], [11, 3]] } },
+    bubble:    { tgt: 'H', behind: true, r: { H: [[-16, -2.5], [-19.5, -2.5]], X: [[-21, 1.5], [-20, 3]], Z: [[22, 10]], Y: [[8, 6]], RB: [[3, -5.5]] } },
+    go:        { tgt: 'Z', r: { Z: [[22, 26]], X: [[-22, 26]], H: [[-13, 24]], Y: [[7, 22]], RB: [[-3, -5], [-8, 0]] } },
+    seam:      { tgt: 'Y', r: { Y: [[7, 6], [5, 17]], X: [[-22, 14], [-17, 14]], Z: [[22, 14], [17, 14]], H: [[-14, 5], [-20, 6]], RB: [[-4, -5], [-9, 0]] } },
+    post:      { tgt: 'Z', r: { Z: [[21, 10], [9, 22]], X: [[-21, 12], [-10, 13]], H: [[-14, 4], [-19, 5]], Y: [[8, 5], [2, 6]], RB: [[4, -5], [9, 0]] } },
+    shot:      { tgt: 'X', r: { X: [[-21, 10], [-9, 22]], Z: [[22, 25]], H: [[-13, 12], [-4, 13]], Y: [[8, 4], [9, 4.5]], RB: [[1.5, -5.5]] } },
+    fade:      { tgt: 'X', r: { X: [[-22, 8], [-25, 17]], Z: [[22, 5], [18, 7]], H: [[-14, 6], [-9, 8]], Y: [[8, 4]], RB: [[4, -5], [9, 0]] } },
+    pashot:    { tgt: 'Z', qb: [[0.6, -5], [0, -8]], r: { Z: [[21, 10], [10, 24]], X: [[-22, 24]], H: [[-13, 10], [-4, 12]], Y: [[8.5, 0.3]], RB: [[1, -3.5], [1.5, -0.5]] } },
+    flea:      { tgt: 'Z', qb: [[0.5, -4.5], [0, -8]], r: { Z: [[22, 12], [8, 30]], X: [[-22, 22]], H: [[-13.5, 0.5]], Y: [[8.5, 0.3]], RB: [[1, -3.5], [1, -3], [-1, -5.5]] } },
+    bomb:      { tgt: 'X', r: { X: [[-21, 32]], Z: [[21, 32]], H: [[-12, 30]], Y: [[7, 28]], RB: [[1.5, -5.5]] } },
+  };
+  var FALLBACK = { 'run-in': 'dive', 'run-out': 'sweep', 'run-opt': 'option', short: 'slant', deep: 'go', screen: 'screen' };
+
+  // spread waypoints over [t0, t1] in proportion to distance
+  function timed(start, pts, t0, t1) {
+    var all = [start].concat(pts), d = [0], tot = 0, i;
+    for (i = 1; i < all.length; i++) { tot += Math.hypot(all[i][0] - all[i - 1][0], (all[i][1] - all[i - 1][1]) * 1.6); d.push(tot); }
+    return pts.map(function (q, j) { return [tot ? t0 + (t1 - t0) * d[j + 1] / tot : t1, q[0], q[1]]; });
+  }
   // pre: { ballOn, dist, look, pkg }  res: result from D.snap
   FV.animate = function (cv, pre, res, fast) {
-    var los = pre.ballOn, sc = FV.scene(los, pre.look, pre.pkg), ev = res.ev, tag = ev.tag, side = Math.random() < 0.5 ? -1 : 1;
-    function get(k, s2) { var c = sc.off.filter(function (p) { return p.k === k; }); return c[s2 || 0]; }
-    var qb = get('QB'), paths = [], ballFn, end, yards = Math.max(-8, res.yards || 0), carrier = null;
-    function move(p, pts) { paths.push({ p: p, f: path([[0, p.lat, p.yd]].concat(pts)) }); }
-    sc.off.forEach(function (p) { if (p.k === 'OL') move(p, [[0.3, p.lat, p.yd + (ev.run ? 1.2 : -1)]]); });
-    if (res.type === 'sack') {
-      move(qb, [[0.35, 0, los - 6], [0.8, side * 1.5, los - 6.5]]); carrier = qb; end = { lat: side * 1.5, yd: los - 6.5 };
-      ballFn = function (t) { var q = paths[paths.length - 1].f(t); return { lat: q.lat, yd: q.yd }; };
-    } else if (ev.run) {
-      carrier = (ev.card.id === 'sneak' || ev.card.id === 'scramble') ? qb : get('RB');
-      var lane = tag === 'run-in' ? side * 1.5 : tag === 'run-opt' ? side * 9 : side * 17;
-      if (ev.card.id === 'scramble') lane = side * 12;
-      end = { lat: clamp(lane * 1.1, -24, 24), yd: los + yards };
-      move(carrier, [[0.35, lane, los - 0.8], [1, end.lat, end.yd]]);
-      var cf = paths[paths.length - 1].f; ballFn = function (t) { return cf(Math.max(t, 0.12)); };
+    var los = pre.ballOn, sc = FV.scene(los, pre.look, pre.pkg), ev = res.ev, tag = ev.tag, id = ev.card.id;
+    function get(k) { return sc.off.filter(function (p) { return p.k === k; })[0]; }
+    var qb = get('QB'), paths = [], ballFn, end, yards = Math.max(-8, res.yards || 0), carrier = null, sack = res.type === 'sack';
+    function move(p, pts) { p.moved = true; paths.push({ p: p, f: path([[0, p.lat, p.yd]].concat(pts)) }); return paths[paths.length - 1].f; }
+    // design waypoints -> absolute, timed
+    function route(k, wps, t0, t1) {
+      var p = get(k); if (!p || p.moved || !wps) return null;
+      var abs = wps.map(function (q) { return [clamp(q[0], -25.5, 25.5), Math.min(108.5, los + q[1])]; });
+      return move(p, timed([p.lat, p.yd], abs, t0, t1));
+    }
+    sc.off.forEach(function (p) { if (p.k === 'OL') move(p, [[0.3, p.lat, p.yd + (ev.run && !sack ? 1.2 : tag === 'screen' ? 0.4 : -1)]]); });
+    var cp = null;
+    if (ev.run && !sack) {
+      var R = RUNS[id] || RUNS[FALLBACK[tag]];
+      carrier = get(R.car);
+      var wps = R.path.map(function (q) { return [q[0], q[1] === 'Y' ? yards : q[1]]; });
+      // don't run backwards past the finish on short gains
+      wps = wps.filter(function (q, i) { return i === wps.length - 1 || q[1] <= yards || q[1] < 0; });
+      var cf = route(R.car, wps, R.delay || 0.08, 1), last = wps[wps.length - 1];
+      end = { lat: last[0], yd: los + yards };
+      var o = R.o || {}, k;
+      for (k in o) route(k, o[k], 0, 0.9);
+      // anyone the design doesn't mention blocks
+      route('X', [[-20, 4], [-19, 6]], 0, 1); route('Z', [[20, 4], [19, 6]], 0, 1); route('H', [[-12, 3.5], [-11, 6]], 0, 1); route('Y', [[8, 1.5], [9, 4]], 0, 1);
+      route('RB', [[2, -1], [2.5, Math.max(1, yards * 0.5)]], 0, 1);
+      var hand = R.car === 'QB' ? 0 : (R.delay || 0.08) + 0.08, qf0 = route('QB', [[0.8, -4.6], [-3, -6.5], [-6, -6]], 0, 0.8);
+      ballFn = function (t) { return (t < hand && qf0) ? qf0(t) : cf(Math.max(t, hand)); };
     } else {
-      var recv = tag === 'screen' ? get('RB') : tag === 'deep' ? get(side < 0 ? 'X' : 'Z') : get(side < 0 ? 'H' : 'Y');
-      var depth = tag === 'screen' ? -2 : Math.max(2, (res.type === 'gain' ? yards : ev.yards) * 0.75);
-      var cp = { lat: tag === 'screen' ? side * 11 : recv.lat * 0.8, yd: Math.min(108, los + depth) };
-      move(qb, [[0.3, 0, los - 7]]);
-      var qf = paths[paths.length - 1].f;
-      end = res.type === 'gain' ? { lat: cp.lat * 0.85, yd: los + yards } : cp;
-      move(recv, res.type === 'gain' ? [[0.62, cp.lat, cp.yd], [1, end.lat, end.yd]] : [[0.62, cp.lat + (res.type === 'inc' ? 1.5 : 0), cp.yd - (res.type === 'inc' ? 1 : 0)], [1, cp.lat, cp.yd + 3]]);
-      var rf = paths[paths.length - 1].f; carrier = res.type === 'gain' ? recv : null;
-      ballFn = function (t) {
-        if (t < 0.36) return qf(t);
-        if (t < 0.62) { var u = (t - 0.36) / 0.26, a = qf(0.36); return { lat: lerp(a.lat, cp.lat, u), yd: lerp(a.yd, cp.yd, u), h: Math.sin(u * Math.PI) }; }
-        if (res.type === 'gain') return rf(t);
-        if (res.type === 'int' && picker) return pf(t);
-        return { lat: cp.lat + 1, yd: cp.yd + Math.min(2, (t - 0.62) * 8) };
-      };
+      var P = PASSES[id] || PASSES[FALLBACK[tag]] || PASSES.slant, rts = P.r, rEnd = sack ? 0.75 : 1;
+      var qf = route('QB', P.qb || [[0, -7]], 0, 0.32) || function () { return { lat: qb.lat, yd: qb.yd }; };
+      var qbEnd = qf(1);
+      if (sack) {
+        end = { lat: qbEnd.lat + 1.2, yd: los - 6.5 }; carrier = qb;
+        paths.pop(); qb.moved = false;
+        qf = route('QB', (P.qb || [[0, -7]]).concat([[end.lat, -6.5]]), 0, 0.8);
+        ballFn = function (t) { return qf(t); };
+      } else {
+        var tk = P.tgt, tp = get(tk), tw = rts[tk].map(function (q) { return q.slice(); }), lastD = tw[tw.length - 1][1];
+        var comp = res.type === 'gain', depth = Math.max(2, (comp ? yards : ev.yards) * 0.75);
+        if (!P.behind && lastD > 0) { var f = Math.min(1.25, depth / lastD); tw.forEach(function (q) { if (q[1] > 0) q[1] *= f; }); }
+        var c = tw[tw.length - 1]; cp = { lat: clamp(c[0], -25.5, 25.5), yd: Math.min(108.5, los + c[1]) };
+        var catchT = 0.62, tpts = timed([tp.lat, tp.yd], tw.map(function (q) { return [clamp(q[0], -25.5, 25.5), Math.min(108.5, los + q[1])]; }), 0, catchT);
+        if (comp) { end = { lat: clamp(cp.lat + (cp.lat > 0 ? -1 : 1) * Math.min(4, Math.abs(los + yards - cp.yd) * 0.25), -25, 25), yd: los + yards }; tpts.push([1, end.lat, end.yd]); carrier = tp; }
+        else { end = cp; tpts.push([1, cp.lat + (res.type === 'inc' ? 1 : 0), Math.min(108.5, cp.yd + 3)]); }
+        var rf = move(tp, tpts);
+        ballFn = function (t) {
+          if (t < 0.36) return qf(t);
+          if (t < catchT) { var u = (t - 0.36) / (catchT - 0.36), a0 = qf(0.36), miss = res.type === 'inc' ? 1.6 : 0; return { lat: lerp(a0.lat, cp.lat + miss, u), yd: lerp(a0.yd, cp.yd + miss, u), h: Math.sin(u * Math.PI) }; }
+          if (comp) return rf(t);
+          if (res.type === 'int' && pf) return pf(t);
+          return { lat: cp.lat + 1.6, yd: cp.yd + 1.6 + Math.min(2, (t - catchT) * 8) };
+        };
+      }
+      for (var rk in rts) route(rk, rts[rk], 0, rEnd);
     }
     // defense converges
-    var order = sc.def.slice().sort(function (a, c) { return Math.hypot(a.lat - end.lat, (a.yd - end.yd) * 2) - Math.hypot(c.lat - end.lat, (c.yd - end.yd) * 2); });
-    var picker = null, pf = null;
+    var order = sc.def.slice().sort(function (a, c2) { return Math.hypot(a.lat - end.lat, (a.yd - end.yd) * 2) - Math.hypot(c2.lat - end.lat, (c2.yd - end.yd) * 2); });
+    var pf = null;
     order.forEach(function (p, i) {
-      if (res.type === 'int' && i === 0) { picker = p; move(p, [[0.62, end.lat, end.yd], [1, end.lat * 0.8, end.yd - 6]]); pf = paths[paths.length - 1].f; return; }
-      if (i < 2 && res.type !== 'inc' && !res.td) move(p, [[0.3, p.lat, p.yd], [1, end.lat + (i ? 1.2 : -1.2), end.yd + 0.6]]);
+      if (res.type === 'int' && i === 0) { pf = move(p, [[0.62, end.lat, end.yd], [1, end.lat * 0.8, end.yd - 6]]); return; }
+      if (i < 2 && res.type !== 'inc' && !res.td) move(p, [[0.3, p.lat, p.yd], [sack ? 0.8 : 1, end.lat + (i ? 1.2 : -1.2), end.yd + 0.6]]);
       else if (p.k === 'DL' && !ev.run) move(p, [[1, lerp(p.lat, qb.lat, 0.5), lerp(p.yd, los - 6, 0.45)]]);
       else move(p, [[0.3, p.lat, p.yd], [1, lerp(p.lat, end.lat, 0.45), lerp(p.yd, end.yd, 0.45)]]);
     });
-    var dur = fast ? 1 : (tag === 'deep' && res.type !== 'sack' ? 1500 : 1150), t0 = null;
+    var dur = fast ? 1 : (tag === 'deep' && !sack ? 1600 : 1250), t0 = null;
     if (carrier) carrier.hl = '#ffd91a';
     return new Promise(function (resolve) {
       function frame(ts) {
@@ -137,5 +202,6 @@
       raf = requestAnimationFrame(frame);
     });
   };
+  FV.designs = { runs: RUNS, passes: PASSES };
   D.FV = FV;
 })(window.AD = window.AD || {});
