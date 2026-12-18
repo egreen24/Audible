@@ -167,3 +167,20 @@ button.card:hover:not(:disabled) { transform: translateY(-6px); border-color: va
 }
 .fv, .drivebar { max-width: 900px; margin-left: auto; margin-right: auto; }
 @media (max-width: 700px) { .hand { padding: 14px 0 10px 12px; } .stage { min-height: 110px; } }
+
+/* hand inside the call panel */
+.stage { min-height: 0; }
+.stage h3 span { font: 11px 'Inter'; color: var(--muted); margin-left: 8px; }
+.stage .hand { display: flex; flex-wrap: wrap; gap: 12px 10px; padding: 18px 0 4px 12px; }
+.stage .hand .hc { flex: 1 1 118px; max-width: 150px; min-width: 112px; transition: transform .12s; }
+.stage .hand .card { width: 100%; min-height: 176px; }
+.stage .hand .card .nm { font-size: 15px; min-height: 34px; } .stage .hand .card .art { height: 26px; font-size: 16px; }
+.hc.called { transform: translateY(-14px); }
+.hc.called .card { border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold), 4px 8px 0 rgba(0,0,0,.6); background: linear-gradient(180deg, #3a3413, #1c2540); opacity: 1; }
+.hc.called .card.locked-in { cursor: default; }
+.hold.called-tag { background: var(--gold); border-color: var(--gold); color: #10182b; cursor: default; }
+.stage .proj { margin-top: 6px; padding-top: 6px; min-height: 46px; }
+.stage .ctl { margin: 10px 0 0; }
+.btn.ghost.on { background: var(--gold); color: #10182b; border-color: var(--gold); }
+@media (max-width: 700px) { .stage .hand { flex-wrap: nowrap; overflow-x: auto; padding: 20px 0 10px 12px; } .stage .hand .hc { flex: 0 0 128px; } }
+.stage .hand { align-items: stretch; } .stage .hand .hc .card { flex: 1 1 auto; }

@@ -1,7 +1,7 @@
 /* AUDIBLE (deckbuilder) — UI. */
 (function (D) {
   'use strict';
-  var fastAnim = false;
+  var fastAnim = false, seen = {}, seenN = 0;
   var ST = D.loadAll(), run = ST.run, B = null, busy = false, busyTimer = null, screen = 'title', ctx = {};
   var $ = function (id) { return document.getElementById(id); };
   var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
@@ -140,27 +140,32 @@
       (o.act >= 2 && D.favorite(b) ? '<span class="stack" title="The kind of play you have called most this game. Bracket takes it away.">MOST CALLED<b>' + D.TAG_LABEL[D.favorite(b)] + '</b></span>' : '') +
       Object.keys(b.banned).map(function (k) { return '<span class="stack bad" title="Halftime Adjustments">' + D.TAG_LABEL[k].toUpperCase() + ' x0.5</span>'; }).join('') +
       Object.keys(b.powers).map(function (k) { return '<span class="stack" title="' + esc(D.cardText({ id: k })) + '">' + cname(k).toUpperCase() + '</span>'; }).join('') + '</div></div>';
-    h += '<div class="panel stage"><h3>YOUR CALL</h3><div class="row">' + (b.staged.length ? b.staged.map(function (s2) {
-      return cardHTML(s2, { cls: 'sm' + (s2.locked ? ' off' : ''), attr: 'data-a="unstage" data-v="' + s2.uid + '" title="' + (s2.locked ? 'Already resolved' : 'Click to take back') + '"' }); }).join('') : '<span class="muted">Click cards in your hand to add them. You need exactly one Play card to snap.</span>') + '</div><div class="proj">';
+    // Your call: the hand lives here. Called cards stay in place, raised and outlined.
+    var shown = b.hand.concat(b.staged.filter(function (c) { return c.id !== 'scramble'; }));
+    shown.forEach(function (c) { if (seen[c.uid] === undefined) seen[c.uid] = seenN++; });
+    shown.sort(function (x, y) { return seen[x.uid] - seen[y.uid]; });
+    var scr = sp && sp.id === 'scramble';
+    h += '<div class="panel stage"><h3>YOUR CALL <span>click a card to call it · click it again to take it back</span></h3><div class="hand">' + shown.map(function (c, i) {
+      var called = b.staged.indexOf(c) >= 0, why = called ? null : D.whyNot(b, c), hd = D.def(c).hold, held = b.held.indexOf(c.uid) >= 0;
+      return '<div class="hc' + (called ? ' called' : '') + '">' + cardHTML(c, called ?
+          { attr: 'data-a="unstage" data-v="' + c.uid + '" title="' + (c.locked ? 'Already took effect' : 'Click to take it back') + '"', cls: c.locked ? 'locked-in' : '', key: i < 9 ? i + 1 : '' } :
+          { attr: 'data-a="play" data-v="' + c.uid + '"', disabled: !!why, why: why && why !== 'Unplayable' ? why : null, key: i < 9 ? i + 1 : '' }) +
+        (called ? '<span class="hold called-tag">' + (c.locked ? 'IN EFFECT' : 'CALLED') + '</span>' :
+          hd ? '<span class="hold auto">HOLDS</span>' : D.def(c).unplayable ? '<span class="hold auto">&nbsp;</span>' : '<button class="hold' + (held ? ' on' : '') + '" data-a="hold" data-v="' + c.uid + '">' + (held ? 'HELD' : 'HOLD') + '</button>') + '</div>'; }).join('') + '</div><div class="proj">';
     if (ev) {
-      if (ev.sack) h += '<div class="big bad">BLITZ WILL SACK YOU: -7 YARDS, -3 MORALE</div><div class="notes">Use a Quick pass, Max Protect, Hot Route, or run the ball.</div>';
+      if (ev.sack) h += '<div class="big bad">BLITZ WILL SACK YOU: -6 YARDS, -3 MORALE</div><div class="notes">Use a Quick pass, Max Protect, Hot Route, or run the ball.</div>';
       else {
         h += '<div class="big ' + (ev.yards >= b.dist ? 'good' : '') + '">' + (b.revealed ? 'PROJECTED: ' : 'ON PAPER: ') + (ev.pct !== null ? ev.pct + '% FOR ' : '') + ev.yards + ' YDS' + (ev.yards >= toGoal ? ' · TOUCHDOWN' : ev.yards >= b.dist ? ' · 1ST DOWN' : '') + '</div>';
         h += '<div class="notes">' + (b.revealed ? '' : '<b class="gold">Before their call takes effect.</b> ') + (ev.hawk && ev.pct !== null && b.revealed ? '<span class="bad">An incompletion may be intercepted.</span> ' : '') + esc(ev.notes.join(' · ')) + '</div>';
       }
-    }
-    h += '</div></div></div>';
-    h += '<div class="ctl"><div class="energy" title="Energy: 2 per down. A correct read gives +1 next down, and 1 unspent energy carries over.">' + b.energy + '</div>' +
+    } else h += '<div class="notes">You need exactly one Play card to snap.</div>';
+    h += '</div><div class="ctl"><div class="energy" title="Energy: 2 per down. A correct read gives +1 next down, and 1 unspent energy carries over.">' + b.energy + '</div>' +
       '<button class="btn big" data-a="snap"' + (sp ? '' : ' disabled') + '>Snap<kbd>Space</kbd></button>' +
-      '<button class="btn ghost" data-a="scramble" title="A free 1-yard gain that cannot be boosted">Scramble (free)</button>' +
+      '<button class="btn ghost' + (scr ? ' on' : '') + '" data-a="' + (scr ? 'unstage" data-v="-1' : 'scramble') + '" title="A free 1-yard gain that cannot be boosted">' + (scr ? 'Scramble called' : 'Scramble (free)') + '</button>' +
       (fg.ok ? '<button class="btn blue" data-a="fg">Field goal ' + fg.dist + ' yd · ' + fg.pct + '%</button>' : '') +
       (b.down === 4 ? '<button class="btn ghost" data-a="punt" title="Ends the drive with no morale loss">Punt</button>' : '') +
-      '<span class="sp"></span><button class="btn ghost sm" data-a="speed">Animation: ' + (fastAnim ? 'off' : 'on') + '</button><div class="piles">Draw ' + b.draw.length + ' · Discard ' + b.discard.length + (b.exhaust.length ? ' · Exhausted ' + b.exhaust.length : '') + '<br>Unused cards are discarded. Hold ' + D.holdCap(b) + ' to keep it.</div></div>';
-    h += '<div class="hand">' + b.hand.map(function (c, i) {
-      var why = D.whyNot(b, c);
-      var hd = D.def(c).hold, held = b.held.indexOf(c.uid) >= 0;
-      return '<div class="hc">' + cardHTML(c, { attr: 'data-a="play" data-v="' + c.uid + '"', disabled: !!why, why: why && why !== 'Unplayable' ? why : null, key: i < 9 ? i + 1 : '' }) +
-        (hd ? '<span class="hold auto">HOLDS</span>' : D.def(c).unplayable ? '' : '<button class="hold' + (held ? ' on' : '') + '" data-a="hold" data-v="' + c.uid + '">' + (held ? 'HELD' : 'HOLD') + '</button>') + '</div>'; }).join('') + '</div></div>';
+      '<span class="sp"></span><button class="btn ghost sm" data-a="speed">Animation: ' + (fastAnim ? 'off' : 'on') + '</button><div class="piles">Draw ' + b.draw.length + ' · Discard ' + b.discard.length + (b.exhaust.length ? ' · Exhausted ' + b.exhaust.length : '') +
+      '<br>Uncalled cards are discarded. Hold ' + D.holdCap(b) + ' to keep it.</div></div></div></div></div>';
     return h;
   };
   R.reward = function () {
@@ -388,7 +393,8 @@
     if (screen !== 'battle' || !B) return;
     if (busy) { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); advance(); } return; }
     var n = parseInt(e.key, 10);
-    if (n >= 1 && n <= 9 && B.hand[n - 1]) act('play', B.hand[n - 1].uid);
+    var cards = document.querySelectorAll('.stage .hand .card');
+    if (n >= 1 && n <= 9 && cards[n - 1]) { if (!cards[n - 1].disabled) cards[n - 1].click(); }
     else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); act('snap'); }
     else if (e.key === 's' || e.key === 'S') act('scramble');
   });
