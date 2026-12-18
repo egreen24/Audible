@@ -17,6 +17,13 @@ Progress is saved in your browser's `localStorage`.
 
 **A season (run).** Climb four leagues: High School, College, Pro and Legend. Each league is a branching map. You choose your path through games, Rival games, shops, rest areas and events, ending in a championship. Lose a championship, or run out of morale, and the season ends.
 
+**Teams.** Each season starts by picking a team with its own starting deck, strengths and weaknesses:
+
+- **Pro-Style** (balanced): no bonuses and no weaknesses.
+- **Ground & Pound** (run heavy): runs +1 yard and Ground holds 7 stacks, but passes are -15% to complete.
+- **West Coast** (short passing): short passes and screens are +5% and build Ground when completed, but runs lose 1 yard and deep passes cost 1 more energy.
+- **Air Raid** (deep passing): deep passes cost 1 less energy and are +10%, and Air holds 4 stacks, but runs lose 1 yard and sacks cost 1 extra morale.
+
 **A game.** Score the target number of points within a set number of drives. Each down is one turn.
 
 **A down.** You draw up to 5 cards and get 2 energy. Build a call around exactly one Play, then snap. Unused cards are discarded, except one you choose to Hold and cards that say Hold.

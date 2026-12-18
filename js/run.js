@@ -48,8 +48,9 @@
   };
 
   // ---------- run ----------
-  D.newRun = function (meta) {
-    var run = { act: 1, morale: 60, maxMorale: 60, coins: 60, deck: D.STARTER.map(function (id) { return D.inst(id); }), stars: [], node: null, removeCost: 75,
+  D.newRun = function (meta, team) {
+    team = D.TEAMS[team] ? team : 'balanced';
+    var run = { team: team, act: 1, morale: 60, maxMorale: 60, coins: 60, deck: D.TEAMS[team].deck.map(function (id) { return D.inst(id); }), stars: [], node: null, removeCost: 75,
       stats: { nodes: 0, wins: 0, losses: 0, bosses: 0 }, over: null, tier: D.unlockTier(meta), path: [] };
     run.map = D.genMap(1);
     return run;
@@ -120,6 +121,7 @@
     run.map = D.genMap(run.act); run.node = null; run.path = [];
   };
   D.has = function (run, star) { return run.stars.indexOf(star) >= 0; };
+  D.cap = function (run, k) { return D.CAP[k] + ((k === 'ground' && run.team === 'ground') || (k === 'air' && run.team === 'air') ? 2 : 0); };
 
   // ---------- battle ----------
   D.startBattle = function (run, opp) {
@@ -199,6 +201,8 @@
   D.stagedPlay = stagedPlay;
   D.cost = function (b, inst) {
     var c = D.def(inst), n = c.cost, run = b.run;
+    if (c.type === 'play' && c.tag === 'deep' && run.team === 'west') n += 1;
+    if (c.type === 'play' && c.tag === 'deep' && run.team === 'air') n -= 1;
     if (c.type === 'play' && D.has(run, 'jumbo')) { if (c.tag.indexOf('run') === 0) n -= 1; else if (c.tag === 'deep') n += 1; }
     if (c.type === 'motion' && b.turn.motions === 0 && D.has(run, 'motion')) n = 0;
     return Math.max(0, n);
@@ -301,6 +305,10 @@
     if (x.run && b.powers.twoback) { x.flat += b.powers.twoback; x.notes.push('Heavy Package +' + b.powers.twoback); }
     if (x.pass && b.powers.airraid) { x.pct += b.powers.airraid; x.notes.push('Air Raid +' + b.powers.airraid + '%'); }
     if (x.pass && D.has(run, 'qb')) x.pct += 8;
+    var tm = run.team;
+    if (tm === 'ground') { if (x.run) { x.flat += 1; x.notes.push('Ground & Pound +1'); } else { x.pct -= 15; x.notes.push('Ground & Pound -15%'); } }
+    if (tm === 'west') { if (x.short) { x.pct += 5; x.notes.push('West Coast +5%'); } if (x.run) { x.flat -= 1; x.notes.push('West Coast -1'); } }
+    if (tm === 'air') { if (x.deep) { x.pct += 10; x.notes.push('Air Raid +10%'); } if (x.run) { x.flat -= 1; x.notes.push('Air Raid -1'); } }
     if (x.run && D.has(run, 'line')) x.flat += 1;
     if (x.deep && D.has(run, 'burner')) x.flat += 3;
     if (x.deep && D.has(run, 'gunsl')) x.flat += 6;
@@ -365,7 +373,7 @@
     if (!b.revealed && b.guess) { res.guess = b.guess; res.goodRead = b.guess === b.intent.id; if (res.goodRead) b.bonusEnergy += D.has(b.run, 'reader') ? 2 : 1; }
     if (ev.sack) {
       res.type = 'sack'; res.yards = -6;
-      if (!ev.safe && !D.has(b.run, 'iron')) res.morale += hurt(b, 3);
+      if (!ev.safe && !D.has(b.run, 'iron')) res.morale += hurt(b, 3 + (b.run.team === 'air' ? 1 : 0));
       if (o.trait === 'grind') b.discard.push(D.inst('fatigue'));
       if (o.trait === 'relentless') b.forceIntent = 'blitz';
     } else if (ev.pct !== null && rand() * 100 >= ev.pct) {
@@ -377,13 +385,14 @@
       }
     } else {
       res.yards = ev.yards;
+      if (b.run.team === 'west' && (ev.tag === 'short' || ev.tag === 'screen')) b.ground = Math.min(D.cap(b.run, 'ground'), b.ground + 1);
       if (res.yards >= 4) res.yards = clamp(res.yards + ri(3) - 1, 0, 100 - b.ballOn);
     }
     var flags = b.hand.filter(function (h) { return h.id === 'flag'; });
     if (flags.length && res.type !== 'int') { res.penalty = 5 * flags.length; b.hand = b.hand.filter(function (h) { return h.id !== 'flag'; }); }
     if (ev.useGround) b.ground = 0;
-    if (ev.run) { b.ground = Math.min(D.CAP.ground, b.ground + 1 + (b.powers.establish || 0) + (c.extraGround || 0)); b.driveRuns++; }
-    if (ev.deep) b.air = Math.min(D.CAP.air, b.air + 1 + (b.powers.stretchfield || 0));
+    if (ev.run) { b.ground = Math.min(D.cap(b.run, 'ground'), b.ground + 1 + (b.powers.establish || 0) + (c.extraGround || 0)); b.driveRuns++; }
+    if (ev.deep) b.air = Math.min(D.cap(b.run, 'air'), b.air + 1 + (b.powers.stretchfield || 0));
     b.hist.push({ intent: b.intent.id, run: ev.run, tag: ev.tag });
     b.driveTags[ev.tag] = (b.driveTags[ev.tag] || 0) + 1;
     var over = null;

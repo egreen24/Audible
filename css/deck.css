@@ -184,3 +184,16 @@ button.card:hover:not(:disabled) { transform: translateY(-6px); border-color: va
 .btn.ghost.on { background: var(--gold); color: #10182b; border-color: var(--gold); }
 @media (max-width: 700px) { .stage .hand { flex-wrap: nowrap; overflow-x: auto; padding: 20px 0 10px 12px; } .stage .hand .hc { flex: 0 0 128px; } }
 .stage .hand { align-items: stretch; } .stage .hand .hc .card { flex: 1 1 auto; }
+
+/* team select */
+.teams { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+@media (max-width: 1100px) { .teams { grid-template-columns: repeat(2, 1fr); } } @media (max-width: 600px) { .teams { grid-template-columns: 1fr; } }
+.teamcard { display: flex; flex-direction: column; } .teamcard h2 { margin: 6px 0 8px; color: var(--gold); } .teamcard p { color: #cdd6ea; margin: 0 0 8px; min-height: 60px; }
+.teamcard .tt { font-family: var(--pixel); font-size: 8px; color: var(--muted); }
+.pm { list-style: none; padding: 0; margin: 0 0 12px; min-height: 92px; font-weight: 600; font-size: 13px; } .pm li { margin: 4px 0; }
+.dk { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 14px; }
+.dchip { --k: var(--blue); font-size: 11.5px; font-weight: 700; padding: 3px 7px; background: var(--panel2); border-left: 4px solid var(--k); cursor: help; }
+.dchip.g-run { --k: var(--orange); } .dchip.t-motion { --k: var(--green); } .dchip.t-boost { --k: var(--purple); } .dchip.t-power { --k: var(--gold); }
+.teamcard .btn { margin-top: auto; }
+.star.team { border-color: var(--blue); color: var(--blue); }
+.card .cost.less { color: var(--green); border-color: var(--green); } .card .cost.more { color: var(--red); border-color: var(--red); }

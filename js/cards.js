@@ -111,6 +111,21 @@
   C('scramble', 'Scramble', 'play', 0, 'x', { tag: 'run-out', yds: 1, text: 'Always available. Gain {yds}. Cannot be boosted.' });
 
   D.STARTER = ['dive', 'dive', 'dive', 'sweep', 'slant', 'slant', 'go', 'lead', 'jet', 'pa'];
+  // ---------- TEAMS (pick one to start a season) ----------
+  D.TEAMS = {
+    balanced: { name: 'Pro-Style', tag: 'Balanced', blurb: 'A bit of everything. No bonuses and no weaknesses: the deck you build decides what this team becomes.',
+      plus: [], minus: [], deck: ['dive', 'dive', 'dive', 'sweep', 'slant', 'slant', 'go', 'lead', 'jet', 'pa'] },
+    ground: { name: 'Ground & Pound', tag: 'Run heavy', blurb: 'Line up and run it at them until they load the box, then hit play-action over the top.',
+      plus: ['All runs gain +1 yard', 'Ground holds up to 7 stacks'], minus: ['All passes are -15% to complete'],
+      deck: ['dive', 'dive', 'dive', 'sweep', 'wear', 'lead', 'trade', 'pa', 'slant', 'go'] },
+    west: { name: 'West Coast', tag: 'Short passing', blurb: 'Short, quick throws used as an extension of the run game. Move the chains and avoid mistakes.',
+      plus: ['Short passes and screens are +5% to complete', 'A completed short pass or screen builds 1 Ground'], minus: ['All runs lose 1 yard', 'Deep passes cost 1 more energy'],
+      deck: ['slant', 'slant', 'curl', 'checkdown', 'screen', 'mesh', 'dive', 'sweep', 'jet', 'shift'] },
+    air: { name: 'Air Raid', tag: 'Deep passing', blurb: 'Spread them out and throw it deep, again and again. Big plays, big risks.',
+      plus: ['Deep passes cost 1 less energy and are +10% to complete', 'Air holds up to 4 stacks'], minus: ['All runs lose 1 yard', 'Sacks cost 1 extra morale'],
+      deck: ['go', 'go', 'post', 'slant', 'checkdown', 'dive', 'dive', 'dbl', 'maxp', 'jet'] },
+  };
+  D.TEAM_ORDER = ['balanced', 'ground', 'west', 'air'];
   D.UNLOCK_XP = [150, 400, 750, 1200, 1800];
   D.TYPE_LABEL = { play: 'Play', motion: 'Motion', boost: 'Boost', power: 'Power', status: 'Status' };
   D.TAG_LABEL = { 'run-in': 'Inside run', 'run-out': 'Outside run', 'run-opt': 'Option run', short: 'Short pass', deep: 'Deep pass', screen: 'Screen' };

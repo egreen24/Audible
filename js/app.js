@@ -40,7 +40,7 @@
     var c = D.def(inst), isPlay = c.type === 'play', g = isPlay ? (c.tag.indexOf('run') === 0 ? 'g-run' : 'g-pass') : '';
     var tag = o.attr ? 'button' : 'div';
     return '<' + tag + ' class="card t-' + c.type + ' ' + g + ' r-' + c.rar + (inst.up ? ' up' : '') + (o.cls ? ' ' + o.cls : '') + '" ' + (o.attr || '') + (o.disabled ? ' disabled' : '') + '>' +
-      '<span class="cost">' + (c.unplayable ? '×' : c.cost) + '</span><span class="rar">' + ({ s: '', c: '●', u: '●●', r: '●●●', x: '' }[c.rar]) + '</span>' +
+      '<span class="cost' + (o.cost !== undefined && o.cost !== c.cost ? (o.cost < c.cost ? ' less' : ' more') : '') + '">' + (c.unplayable ? '×' : (o.cost !== undefined ? o.cost : c.cost)) + '</span><span class="rar">' + ({ s: '', c: '●', u: '●●', r: '●●●', x: '' }[c.rar]) + '</span>' +
       '<div class="nm">' + esc(c.name) + '</div><div class="ty">' + D.TYPE_LABEL[c.type].toUpperCase() + (isPlay ? ' · ' + D.TAG_LABEL[c.tag].toUpperCase() : '') + (c.quick ? ' · QUICK' : '') + '</div>' +
       '<div class="art">' + GLYPH[isPlay ? c.tag : c.type] + '</div><div class="tx">' + esc(D.cardText(inst)) + '</div>' +
       (c.req ? '<div class="fits">Fits ' + D.REQ_LABEL[c.req] + (c.slow ? ' (not Quick)' : '') + '</div>' : '') + (o.why ? '<div class="why">' + esc(o.why) + '</div>' : '') +
@@ -50,9 +50,14 @@
     var low = run.morale / run.maxMorale < 0.35;
     return '<div class="top"><span class="lg">' + D.LEAGUES[Math.min(3, run.act - 1)].toUpperCase() + ' · LEAGUE ' + Math.min(4, run.act) + '/4</span>' +
       '<span class="stat" title="Morale. Sacks, turnovers and losses drain it. At 0 your season is over.">♥ ' + run.morale + '/' + run.maxMorale + '<span class="bar hp' + (low ? ' low' : '') + '"><i style="width:' + (100 * run.morale / run.maxMorale) + '%"></i></span></span>' +
-      '<span class="stat gold">● ' + run.coins + ' coins</span>' +
+      '<span class="stat gold">● ' + run.coins + ' coins</span>' + teamBadge() +
       run.stars.map(function (s) { return '<span class="star" title="' + esc(D.STARS[s].text) + '">★ ' + D.STARS[s].name + '</span>'; }).join('') +
       '<span class="sp"></span><button class="btn ghost" data-a="deck">Deck (' + run.deck.length + ')</button><button class="btn ghost" data-a="help">Help</button><button class="btn ghost" data-a="quit">Menu</button></div>';
+  }
+  function team() { return D.TEAMS[run && run.team] || D.TEAMS.balanced; }
+  function teamBadge() {
+    var t = team(), tip = t.plus.concat(t.minus).join('. ');
+    return '<span class="star team" title="' + esc(tip || 'No bonuses, no weaknesses.') + '">' + t.name + '</span>';
   }
   function oppInfo(o) {
     return '<div class="kv"><b>Rating</b><span>' + o.rating + '</span><b>Style</b><span>' + D.STYLES[o.style].label + '</span>' +
@@ -74,6 +79,20 @@
       '<a class="btn ghost" href="sim/index.html" style="text-decoration:none">Play AUDIBLE Sim (the realistic version)</a></div>' +
       '<div class="meta panel"><h3>CAREER</h3>Seasons: <b>' + m.runs + '</b> · Championships: <b>' + m.wins + '</b> · Best: <b>' + (m.bestAct >= 5 ? 'Champion' : m.bestAct ? D.LEAGUES[m.bestAct - 1] : '—') + '</b>' +
       '<div style="margin-top:10px">' + (next ? 'Next card unlock: ' + m.xp + ' / ' + next + ' XP<div class="bar"><i style="width:' + Math.min(100, 100 * (m.xp - prev) / (next - prev)) + '%"></i></div>' : 'All cards unlocked. ' + m.xp + ' XP') + '</div></div></div>';
+  };
+  R.team = function () {
+    var h = '<div class="top"><span class="lg">CHOOSE YOUR TEAM</span><span class="sp"></span><button class="btn ghost" data-a="title">Back</button></div><div class="teams">';
+    D.TEAM_ORDER.forEach(function (k) {
+      var t = D.TEAMS[k], counts = {}, order = [];
+      t.deck.forEach(function (id) { if (!counts[id]) order.push(id); counts[id] = (counts[id] || 0) + 1; });
+      h += '<div class="panel teamcard"><div class="tt">' + t.tag.toUpperCase() + '</div><h2>' + t.name.toUpperCase() + '</h2><p>' + esc(t.blurb) + '</p>' +
+        '<ul class="pm">' + (t.plus.length || t.minus.length ? '' : '<li class="muted">No bonuses, no weaknesses</li>') +
+        t.plus.map(function (x) { return '<li class="good">+ ' + esc(x) + '</li>'; }).join('') + t.minus.map(function (x) { return '<li class="bad">− ' + esc(x) + '</li>'; }).join('') + '</ul>' +
+        '<h3>STARTING DECK</h3><div class="dk">' + order.map(function (id) { var c = D.CARDS[id];
+          return '<span class="dchip t-' + c.type + (c.type === 'play' ? (c.tag.indexOf('run') === 0 ? ' g-run' : ' g-pass') : '') + '" title="' + esc(D.cardText({ id: id })) + '">' + esc(c.name) + (counts[id] > 1 ? ' ×' + counts[id] : '') + '</span>'; }).join('') + '</div>' +
+        '<button class="btn big" data-a="pickteam" data-v="' + k + '">Play ' + t.name + '</button></div>';
+    });
+    return h + '</div>';
   };
   R.map = function () {
     var m = run.map, nodes = m.nodes, av = D.available(run), path = run.path || [], cur = run.node ? nodes[run.node] : null;
@@ -148,8 +167,8 @@
     h += '<div class="panel stage"><h3>YOUR CALL <span>click a card to call it · click it again to take it back</span></h3><div class="hand">' + shown.map(function (c, i) {
       var called = b.staged.indexOf(c) >= 0, why = called ? null : D.whyNot(b, c), hd = D.def(c).hold, held = b.held.indexOf(c.uid) >= 0;
       return '<div class="hc' + (called ? ' called' : '') + '">' + cardHTML(c, called ?
-          { attr: 'data-a="unstage" data-v="' + c.uid + '" title="' + (c.locked ? 'Already took effect' : 'Click to take it back') + '"', cls: c.locked ? 'locked-in' : '', key: i < 9 ? i + 1 : '' } :
-          { attr: 'data-a="play" data-v="' + c.uid + '"', disabled: !!why, why: why && why !== 'Unplayable' ? why : null, key: i < 9 ? i + 1 : '' }) +
+          { attr: 'data-a="unstage" data-v="' + c.uid + '" title="' + (c.locked ? 'Already took effect' : 'Click to take it back') + '"', cls: c.locked ? 'locked-in' : '', key: i < 9 ? i + 1 : '', cost: c.paid } :
+          { attr: 'data-a="play" data-v="' + c.uid + '"', disabled: !!why, why: why && why !== 'Unplayable' ? why : null, key: i < 9 ? i + 1 : '', cost: D.cost(b, c) }) +
         (called ? '<span class="hold called-tag">' + (c.locked ? 'IN EFFECT' : 'CALLED') + '</span>' :
           hd ? '<span class="hold auto">HOLDS</span>' : D.def(c).unplayable ? '<span class="hold auto">&nbsp;</span>' : '<button class="hold' + (held ? ' on' : '') + '" data-a="hold" data-v="' + c.uid + '">' + (held ? 'HELD' : 'HOLD') + '</button>') + '</div>'; }).join('') + '</div><div class="proj">';
     if (ev) {
@@ -219,7 +238,7 @@
   R.end = function () {
     var r = ctx.run, i = ctx.info, won = r.over === 'won';
     return '<div class="center panel" style="margin-top:6vh"><h2 class="' + (won ? 'good' : 'bad') + '">' + (won ? 'CHAMPIONS OF EVERY LEAGUE' : r.over === 'boss' ? 'ELIMINATED IN THE CHAMPIONSHIP' : 'THE LOCKER ROOM IS LOST') + '</h2>' +
-      '<p>' + (won ? 'You beat The Monolith. Nothing left to prove.' : 'Your season ended in the ' + D.LEAGUES[Math.min(3, r.act - 1)] + ' league.') + '</p>' +
+      '<p class="muted">' + (D.TEAMS[r.team] || D.TEAMS.balanced).name + '</p><p>' + (won ? 'You beat The Monolith. Nothing left to prove.' : 'Your season ended in the ' + D.LEAGUES[Math.min(3, r.act - 1)] + ' league.') + '</p>' +
       '<div class="kv" style="max-width:300px;margin:14px auto;text-align:left"><b>Stops made</b><span>' + r.stats.nodes + '</span><b>Games won</b><span>' + r.stats.wins + '</span><b>Championships</b><span>' + r.stats.bosses + '</span><b>XP earned</b><span>+' + i.xp + '</span></div>' +
       (i.unlocked.length ? '<h3>NEW CARDS UNLOCKED FOR FUTURE SEASONS</h3><div class="cards">' + i.unlocked.map(function (id) { return cardHTML({ id: id }); }).join('') + '</div>' :
         (i.next ? '<p class="muted">Next unlock at ' + i.next + ' XP (you have ' + ST.meta.xp + ').</p>' : '')) +
@@ -249,6 +268,7 @@
   function helpHTML() {
     return '<div class="help"><h2>HOW TO PLAY</h2><ul>' +
       '<li><b>The season.</b> Pick a path through each league\'s map: games, tougher Rival games, shops, rest areas and events, ending in a championship. Win four leagues to win the run.</li>' +
+      '<li><b>Your team.</b> Each season starts by picking a team: balanced Pro-Style, run-heavy Ground &amp; Pound, short-passing West Coast or deep-passing Air Raid. Each has its own starting deck, strengths and weaknesses.</li>' +
       '<li><b>A game.</b> Score the target number of points within the listed number of drives. Each down is one turn.</li>' +
       '<li><b>A down.</b> You draw up to 5 cards and get <b>2 energy</b>. Build a call around exactly one <b>Play</b>, then Snap. Unused cards are discarded, except one you choose to <b>Hold</b> and cards that say Hold.</li>' +
       '<li><b>Card types.</b> <b>Plays</b> gain yards. <b>Motions</b> and <b>Boosts</b> modify the play, and each only fits certain plays. At most two Motions per down. <b>Powers</b> last the whole game.</li>' +
@@ -333,10 +353,11 @@
     if (a === 'collection') return go('collection');
     if (a === 'continue') { run = ST.run; if (ST.battle) { B = D.unpackBattle(ST.battle, run); return go('battle', { node: ST.battle.node }); } return go('map'); }
     if (a === 'new') {
-      var begin = function () { B = null; ST.battle = null; run = D.newRun(ST.meta); save(); go('map'); if (!ST.meta.runs) modal(helpHTML(), [{ label: 'Start the season' }], true); };
+      var begin = function () { go('team'); };
       if (ST.run) return modal('<h2>START OVER?</h2><p>Your season in progress will be abandoned.</p>', [{ label: 'Cancel', cls: 'ghost' }, { label: 'New season', cls: 'red' }]).then(function (i) { if (i === 1) begin(); });
       return begin();
     }
+    if (a === 'pickteam') { B = null; ST.battle = null; run = D.newRun(ST.meta, v); save(); go('map'); if (!ST.meta.runs) modal(helpHTML(), [{ label: 'Start the season' }], true); return; }
     if (a === 'deck') return modal('<h2>YOUR DECK (' + run.deck.length + ')</h2><div class="cards">' + run.deck.slice().sort(function (x, y) { return D.def(x).type.localeCompare(D.def(y).type) || D.def(x).name.localeCompare(D.def(y).name); }).map(function (c) { return cardHTML(c); }).join('') + '</div>', [{ label: 'Close' }], true);
     if (a === 'quit') return modal('<h2>BACK TO THE MENU?</h2><p>' + (screen === 'battle' ? 'Your game is saved at this down.' : 'Your season is saved.') + '</p>', [{ label: 'Stay', cls: 'ghost' }, { label: 'Menu' }]).then(function (i) { if (i === 1) { if (busy) { busy = false; clearTimeout(busyTimer); } if (B && B.over) { finishGame(); if (screen !== 'end') go('title'); return; } save(); B = null; screen = 'title'; ctx = {}; render(); } });
     if (a === 'node') {
