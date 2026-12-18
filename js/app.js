@@ -1,10 +1,11 @@
 /* AUDIBLE (deckbuilder) — UI. */
 (function (D) {
   'use strict';
+  var fastAnim = false;
   var ST = D.loadAll(), run = ST.run, B = null, busy = false, busyTimer = null, screen = 'title', ctx = {};
   var $ = function (id) { return document.getElementById(id); };
   var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
-  function save() { ST.run = run; D.saveAll(ST); }
+  function save() { ST.run = run; ST.battle = (B && screen === 'battle') ? D.packBattle(B, ctx.node) : null; D.saveAll(ST); }
   function go(s, data) { screen = s; ctx = data || {}; render(); window.scrollTo(0, 0); }
   function heal(n) { run.morale = Math.min(run.maxMorale, run.morale + n); }
   function hurt(n) { run.morale = Math.max(1, run.morale - n); }
@@ -57,6 +58,7 @@
     return '<div class="kv"><b>Rating</b><span>' + o.rating + '</span><b>Style</b><span>' + D.STYLES[o.style].label + '</span>' +
       '<b>To win</b><span>Score ' + o.target + ' points in ' + o.drives + ' drives. Drives start at your own ' + o.start + '.</span>' +
       (o.stout ? '<b>Defense</b><span>Every play loses ' + o.stout + ' yard' + (o.stout > 1 ? 's' : '') + '.</span>' : '') +
+      (o.adapt ? '<b>Adapts</b><span>Calling the same kind of play on back-to-back downs costs ' + (o.adapt * 15) + '% of its yards.</span>' : '') +
       '<b>Disguise</b><span>' + (o.disguise ? 'Their look is a lie about ' + Math.round(o.disguise * 100) + '% of the time.' : 'Their look is always honest.') + '</span>' +
       (o.trait ? '<b>' + D.TRAITS[o.trait].name + '</b><span>' + D.TRAITS[o.trait].text + '</span>' : '') + '</div>';
   }
@@ -106,29 +108,9 @@
     if (fd !== null && fd < 100) h += '<div class="fd" style="left:' + P(fd) + '%"></div>';
     return h + '<div class="ball" id="ball" style="left:' + P(ballOn) + '%"></div>' + (extra || '');
   }
-  function lookSVG(intent, revealed) {
-    var lk = intent.look, P = D.PACKAGES[intent.pkg], W = 270, LOS = 104, s = '', i;
-    function dot(x, d, cls) { s += '<rect class="' + (cls || 'd') + '" x="' + (x - 5) + '" y="' + (LOS - d * 5.2 - 5) + '" width="10" height="10"/>'; }
-    for (i = 0; i < 5; i++) s += '<rect class="o" x="' + (W / 2 - 34 + i * 14) + '" y="' + (LOS + 4) + '" width="10" height="10"/>';
-    s += '<rect class="o" x="' + (W / 2 - 5) + '" y="' + (LOS + 18) + '" width="10" height="8"/><line class="l" x1="6" x2="' + (W - 6) + '" y1="' + (LOS + 1) + '" y2="' + (LOS + 1) + '"/>';
-    for (i = 0; i < P.dl; i++) dot(W / 2 + (i - (P.dl - 1) / 2) * 17, 1);
-    var creep = lk.tell && lk.tell.indexOf('creeping toward') >= 0, wide = lk.tell && lk.tell.indexOf('wide') >= 0;
-    if (wide) { s = s.replace(/<rect class="d"[^>]*>/, ''); dot(W / 2 - 52, 1); }
-    for (i = 0; i < P.lb; i++) dot(W / 2 + (i - (P.lb - 1) / 2) * 30, creep ? 2.2 : 4.5);
-    var cd = lk.corners === 'press' ? 1.4 : (lk.tell && lk.tell.indexOf('cushion') >= 0 ? 9 : 6.5);
-    dot(22, cd); dot(W - 22, cd);
-    for (i = 2; i < P.cb; i++) dot(i % 2 ? W / 2 - 78 : W / 2 + 78, lk.corners === 'press' ? 1.6 : 5);
-    if (P.s === 2) {
-      var deep = lk.tell && lk.tell.indexOf('very deep') >= 0 ? 17 : 13;
-      if (lk.shell === 2) { dot(W / 2 - 55, deep); dot(W / 2 + 55, lk.tell && lk.tell.indexOf('creeping down') >= 0 ? 9.5 : deep); }
-      else if (lk.shell === 1) { dot(W / 2, 14); dot(W / 2 + 44, lk.box > P.box ? 3.4 : 7.5); }
-      else { dot(W / 2 - 40, 6); dot(W / 2 + 40, 6); }
-    }
-    return '<svg class="looksvg" viewBox="0 0 ' + W + ' 134">' + s + '</svg>';
-  }
   function guideHTML() {
-    var h = '<h2>READING THE DEFENSE</h2><p>You see their personnel and how they line up, not their call. Several calls share a look, so weigh the clues against their style and the down and distance. Extra tells show up only some of the time.</p><div class="guide">';
-    Object.keys(D.INTENTS).forEach(function (k) {
+    var h = '<h2>READING THE DEFENSE</h2><p>You see their personnel and how they line up, not their call. Several calls share a look, so weigh the clues against their style and the down and distance. Extra tells show up only some of the time. Every call has a weak spot: find it and your play is boosted; run into its strength and you get almost nothing.</p><div class="guide">';
+    (B ? D.callsFor(B.opp) : Object.keys(D.INTENTS)).forEach(function (k) {
       var it = D.INTENTS[k], L = it.look;
       h += '<div><b>' + it.name + '</b><span class="muted">Usually: ' + L.pk.map(function (p) { return D.PACKAGES[p].name; }).join(' or ') + ' · ' + D.SHELL[L.pk[0] === 'Goal' ? 0 : L.shell].toLowerCase() + ' · corners ' + (L.corners === 'press' ? 'pressed' : 'off') + (L.box ? ' · extra man in the box' : '') +
         (L.tell ? '<br>Tell' + (L.tell[1] < 1 ? ' (sometimes)' : '') + ': ' + L.tell[0].toLowerCase() : '') + '</span>' + it.desc + '</div>';
@@ -145,15 +127,18 @@
       (o.trait ? ' <span class="trait" title="' + esc(D.TRAITS[o.trait].text) + '">' + D.TRAITS[o.trait].name + '</span>' : '') + '</div>' +
       '<div class="score"><b>' + b.score + '</b> / ' + o.target + '<span>POINTS NEEDED · DRIVE ' + b.drive + ' OF ' + o.drives + '</span></div>' +
       '<div class="dd">' + ['', '1ST', '2ND', '3RD', '4TH'][b.down] + ' & ' + (b.dist >= toGoal ? 'GOAL' : b.dist) + '<span>Ball on ' + ydLabel(b.ballOn) + '</span></div></div>';
-    h += '<div class="field" id="field">' + fieldHTML(b.ballOn, b.ballOn, b.ballOn + b.dist) + '</div>';
+    h += '<div class="fv" id="field"><canvas id="fv" width="480" height="164"></canvas></div><div class="drivebar"><i style="left:' + (5 + o.start * 0.9) + '%;width:' + Math.max(0, (b.ballOn - o.start) * 0.9) + '%"></i><b style="left:' + (5 + b.ballOn * 0.9) + '%"></b></div>';
     var lk = b.intent.look, pk = D.PACKAGES[b.intent.pkg];
-    h += '<div class="mid"><div class="panel intent' + (b.revealed ? '' : ' hid') + '"><h3>THE DEFENSE <button class="link" data-a="guide">What am I looking at?</button></h3>' + lookSVG(b.intent, b.revealed) +
+    h += '<div class="mid"><div class="panel intent' + (b.revealed ? '' : ' hid') + '"><h3>THE DEFENSE <button class="link" data-a="guide">How to read it</button></h3>' +
       '<div class="pk">' + pk.name.toUpperCase() + ' <span>' + pk.front + '</span></div><div class="muted" style="font-size:12px">' + pk.desc + '</div>';
     if (b.revealed) h += '<div class="nm">CALL: ' + it.name.toUpperCase() + '</div><div>' + it.desc + '</div>';
     else h += '<ul class="look"><li>' + D.SHELL[lk.shell] + '</li><li>Corners ' + (lk.corners === 'press' ? 'pressed up' : 'playing off') + '</li><li>' + lk.box + ' in the box</li>' + (lk.tell ? '<li class="tell">' + lk.tell + '</li>' : '') + '</ul>' +
-      '<div class="muted" style="font-size:12px">Their call is yours to read' + (o.disguise ? ', and this look is a lie about ' + Math.round(o.disguise * 100) + '% of the time' : '') + '. A Motion that says "Reveal" shows it.</div>';
+      '<div class="reads"><div class="rh">YOUR READ <span>right = +' + (D.has(run, 'reader') ? 2 : 1) + ' energy next down' + (o.disguise ? ' · this look lies ' + Math.round(o.disguise * 100) + '% of the time' : '') + '</span></div>' +
+      D.callsFor(o).map(function (k) { return '<button class="chip' + (b.guess === k ? ' on' : '') + '" data-a="guess" data-v="' + k + '" title="' + esc(D.INTENTS[k].desc) + '">' + D.INTENTS[k].name + '</button>'; }).join('') + '</div>';
     h += '<div class="stacks"><span class="stack" title="Ground: +1 each time you call a run. Play-action cards spend it for big bonuses.">GROUND<b>' + b.ground + '</b></span>' +
-      '<span class="stack" title="Air: +1 each time you throw deep. Every run and screen gains +1 yard per Air.">AIR<b>' + b.air + '</b></span>' +
+      '<span class="stack" title="Air: +1 each time you throw deep (max ' + D.CAP.air + '). Draw Play and Shot Play feed on it.">AIR<b>' + b.air + '</b></span>' +
+      (o.act >= 2 && D.favorite(b) ? '<span class="stack" title="The kind of play you have called most this game. Bracket takes it away.">MOST CALLED<b>' + D.TAG_LABEL[D.favorite(b)] + '</b></span>' : '') +
+      Object.keys(b.banned).map(function (k) { return '<span class="stack bad" title="Halftime Adjustments">' + D.TAG_LABEL[k].toUpperCase() + ' x0.5</span>'; }).join('') +
       Object.keys(b.powers).map(function (k) { return '<span class="stack" title="' + esc(D.cardText({ id: k })) + '">' + cname(k).toUpperCase() + '</span>'; }).join('') + '</div></div>';
     h += '<div class="panel stage"><h3>YOUR CALL</h3><div class="row">' + (b.staged.length ? b.staged.map(function (s2) {
       return cardHTML(s2, { cls: 'sm' + (s2.locked ? ' off' : ''), attr: 'data-a="unstage" data-v="' + s2.uid + '" title="' + (s2.locked ? 'Already resolved' : 'Click to take back') + '"' }); }).join('') : '<span class="muted">Click cards in your hand to add them. You need exactly one Play card to snap.</span>') + '</div><div class="proj">';
@@ -165,15 +150,17 @@
       }
     }
     h += '</div></div></div>';
-    h += '<div class="ctl"><div class="energy" title="Energy: 2 per down, 3 on 1st down. 1 unspent energy carries over to the next down.">' + b.energy + '</div>' +
+    h += '<div class="ctl"><div class="energy" title="Energy: 2 per down. A correct read gives +1 next down, and 1 unspent energy carries over.">' + b.energy + '</div>' +
       '<button class="btn big" data-a="snap"' + (sp ? '' : ' disabled') + '>Snap<kbd>Space</kbd></button>' +
-      '<button class="btn ghost" data-a="scramble" title="A free 2-yard outside run, always available">Scramble (free)</button>' +
+      '<button class="btn ghost" data-a="scramble" title="A free 1-yard gain that cannot be boosted">Scramble (free)</button>' +
       (fg.ok ? '<button class="btn blue" data-a="fg">Field goal ' + fg.dist + ' yd · ' + fg.pct + '%</button>' : '') +
       (b.down === 4 ? '<button class="btn ghost" data-a="punt" title="Ends the drive with no morale loss">Punt</button>' : '') +
-      '<span class="sp"></span><div class="piles">Draw ' + b.draw.length + ' · Discard ' + b.discard.length + (b.exhaust.length ? ' · Exhausted ' + b.exhaust.length : '') + '<br>Unused cards are discarded after the snap</div></div>';
+      '<span class="sp"></span><button class="btn ghost sm" data-a="speed">Animation: ' + (fastAnim ? 'off' : 'on') + '</button><div class="piles">Draw ' + b.draw.length + ' · Discard ' + b.discard.length + (b.exhaust.length ? ' · Exhausted ' + b.exhaust.length : '') + '<br>Unused cards are discarded. Hold ' + D.holdCap(b) + ' to keep it.</div></div>';
     h += '<div class="hand">' + b.hand.map(function (c, i) {
       var why = D.whyNot(b, c);
-      return cardHTML(c, { attr: 'data-a="play" data-v="' + c.uid + '"', disabled: !!why, why: why && why !== 'Unplayable' ? why : null, key: i < 9 ? i + 1 : '' }); }).join('') + '</div></div>';
+      var hd = D.def(c).hold, held = b.held.indexOf(c.uid) >= 0;
+      return '<div class="hc">' + cardHTML(c, { attr: 'data-a="play" data-v="' + c.uid + '"', disabled: !!why, why: why && why !== 'Unplayable' ? why : null, key: i < 9 ? i + 1 : '' }) +
+        (hd ? '<span class="hold auto">HOLDS</span>' : D.def(c).unplayable ? '' : '<button class="hold' + (held ? ' on' : '') + '" data-a="hold" data-v="' + c.uid + '">' + (held ? 'HELD' : 'HOLD') + '</button>') + '</div>'; }).join('') + '</div></div>';
     return h;
   };
   R.reward = function () {
@@ -247,19 +234,24 @@
     });
     return h;
   };
-  function render() { $('app').innerHTML = R[screen](); }
+  function render() {
+    $('app').innerHTML = R[screen]();
+    if (screen === 'battle' && B) { D.FV.color = oppColor(B.opp); D.FV.show($('fv'), B); save(); }
+  }
+  function oppColor(o) { var c = ['#8a1f1f', '#1f5f8a', '#6a3d9a', '#2a2a2a', '#b5651d', '#0e7c86']; var n = 0; for (var i = 0; i < o.name.length; i++) n += o.name.charCodeAt(i); return o.act === 4 ? '#2a2a2a' : c[n % c.length]; }
 
   // ---------- flow ----------
   function helpHTML() {
     return '<div class="help"><h2>HOW TO PLAY</h2><ul>' +
       '<li><b>The season.</b> Pick a path through each league\'s map: games, tougher Rival games, shops, rest areas and events, ending in a championship. Win four leagues to win the run.</li>' +
       '<li><b>A game.</b> Score the target number of points within the listed number of drives. Each down is one turn.</li>' +
-      '<li><b>A down.</b> You draw 5 cards. You get <b>2 energy</b>, or 3 on a 1st down, and 1 unspent energy carries over. Build a call around exactly one <b>Play</b>, then Snap. Unused cards are discarded.</li>' +
-      '<li><b>Card types.</b> <b>Plays</b> gain yards. <b>Motions</b> and <b>Boosts</b> modify the play, and each only fits certain plays: a lead block needs a run, a double move needs a deep pass. At most two Motions per down. <b>Powers</b> last the whole game.</li>' +
-      '<li><b>More energy.</b> Earn first downs, leave energy unspent, or use cards like Hurry Up, Check With Me and Sideline Adjustments, and Stars like the Veteran Center.</li>' +
-      '<li><b>Read the defense.</b> You see their personnel package and how they line up: safeties, corners, box count, and sometimes a tell. You do not see the call. Work it out: two-high safeties usually mean a Two-Deep Shell or Soft Zone, pressed corners mean Press Man or a Blitz. The projection shows your play on paper until the call is known.</li>' +
-      '<li><b>Reveal and disguise.</b> A Motion that says "Reveal" shows the real call before you commit. Better teams line up in a look that lies.</li>' +
-      '<li><b>Ground and Air.</b> Every run builds Ground, which play-action cards spend for big bonuses. Every deep pass builds Air, which adds a yard to all your runs and screens.</li>' +
+      '<li><b>A down.</b> You draw up to 5 cards and get <b>2 energy</b>. Build a call around exactly one <b>Play</b>, then Snap. Unused cards are discarded, except one you choose to <b>Hold</b> and cards that say Hold.</li>' +
+      '<li><b>Card types.</b> <b>Plays</b> gain yards. <b>Motions</b> and <b>Boosts</b> modify the play, and each only fits certain plays. At most two Motions per down. <b>Powers</b> last the whole game.</li>' +
+      '<li><b>Read the defense.</b> The field shows their personnel and how they line up, never the call. Every call has a strength that shuts plays down and a weak spot that boosts them, so the same play can gain 2 yards or 8.</li>' +
+      '<li><b>Call your read.</b> Tap the call you think it is. If you are right you get +1 energy next down. A Motion that says "Reveal" shows the call for certain, but you give up the read bonus. Better teams line up in a look that lies.</li>' +
+      '<li><b>More energy.</b> Correct reads, 1 unspent energy carried over, cards like Hurry Up and Check With Me, and Stars.</li>' +
+      '<li><b>They adapt.</b> From College on, calling the same kind of play twice in a row costs yards, and new calls punish your favorite play and your Ground and Air stacks.</li>' +
+      '<li><b>Ground and Air.</b> Every run builds Ground and every deep pass builds Air. Play-action spends Ground for big bonuses; Draw Play and Shot Play feed on Air.</li>' +
       '<li><b>Morale</b> is your health. Sacks, turnovers and losing games drain it. Losing a championship ends the season.</li>' +
       '<li><b>Between games.</b> Wins pay coins and a choice of card. Rivals and bosses award Stars, permanent bonuses for the run. Each season earns XP that unlocks new cards for later seasons.</li></ul>' +
       '<p class="muted">Keys: 1–9 play a card · Space snap · S scramble.</p></div>';
@@ -273,10 +265,10 @@
         B = D.startBattle(run, n.opp); go('battle', { node: id });
       });
   }
-  function enter(id) { D.enterNode(run, id); (run.path = run.path || []).push(id); }
+  function enter(id) { D.enterNode(run, id); }
   function finishGame() {
     var node = ctx.node, n = run.map.nodes[node], opp = B.opp, score = B.score, out = D.finishBattle(run, B);
-    enter(node); B = null;
+    enter(node); B = null; ST.battle = null;
     if (out.won) { save(); return go('reward', { out: out, opp: opp, cards: D.rewardCards(run, opp.kind), boss: n.type === 'boss' }); }
     if (run.over) return endRun();
     save();
@@ -287,30 +279,39 @@
     run = null; D.saveAll(ST);
     go('end', { run: snap, info: info });
   }
-  function showResult(res) {
-    busy = true;
+  function resultText(res) {
     var e = res.ev, title, cls = '', sub = [];
     if (res.type === 'fg') { title = res.good ? res.dist + '-YD FIELD GOAL IS GOOD +3' : res.dist + '-YD FIELD GOAL NO GOOD'; cls = res.good ? 'good' : 'bad'; }
     else if (res.type === 'punt') title = 'PUNT';
     else {
-      if (res.type === 'sack') { title = 'SACKED! -7 YARDS'; cls = 'bad'; }
+      if (res.type === 'sack') { title = 'SACKED! -6 YARDS'; cls = 'bad'; }
       else if (res.type === 'int') { title = 'INTERCEPTED!'; cls = 'bad'; }
       else if (res.type === 'inc') { title = 'INCOMPLETE'; cls = 'bad'; }
       else if (res.td) { title = 'TOUCHDOWN! +7'; cls = 'good'; }
       else { title = (res.yards > 0 ? '+' + res.yards + ' YARDS' : res.yards === 0 ? 'NO GAIN' : res.yards + ' YARDS') + (res.first ? ' · 1ST DOWN' : ''); cls = res.first || res.yards >= 5 ? 'good' : res.yards <= 1 ? 'bad' : ''; }
-      sub.push(e.card.name + ' vs ' + D.INTENTS[res.intent].name + (res.lied && res.wasHidden ? ' (their look was a lie)' : ''));
+      sub.push('They were in ' + D.INTENTS[res.intent].name + (res.lied && res.wasHidden ? ' (the look was a lie)' : ''));
+      if (res.guess) sub.push(res.goodRead ? 'Good read: +' + (D.has(run, 'reader') ? 2 : 1) + ' energy' : 'You read ' + D.INTENTS[res.guess].name);
       if (res.penalty) sub.push('Penalty flag -' + res.penalty);
+      if (res.banned) sub.push('They adjust: ' + D.TAG_LABEL[res.banned] + ' x0.5 from now on');
       if (res.driveOver === 'downs') sub.push('Turnover on downs');
       if (res.driveOver === 'safety') sub.push('Safety');
     }
     if (res.morale) sub.push('-' + res.morale + ' morale');
     if (B.over) sub.push(B.over === 'win' ? 'Target reached!' : 'Out of drives');
     else if (res.driveOver) sub.push('Next drive starts at your ' + B.opp.start);
+    return '<div class="toast ' + cls + '">' + title + '</div><div class="sub">' + esc(sub.join(' · ')) + '</div>';
+  }
+  function showResult(res, pre) {
+    busy = true;
     var f = $('field');
-    f.innerHTML = fieldHTML(res.from, res.from, null, '<div class="toast ' + cls + '">' + title + '</div><div class="sub">' + esc(sub.join(' · ')) + '</div>');
-    $('battle').style.pointerEvents = 'none'; f.style.pointerEvents = 'auto'; f.setAttribute('data-a', 'advance'); f.style.cursor = 'pointer';
-    requestAnimationFrame(function () { requestAnimationFrame(function () { var ball = $('ball'); if (ball) ball.style.left = (5 + res.to * 0.9) + '%'; }); });
-    busyTimer = setTimeout(advance, res.driveOver ? 2100 : 1500);
+    $('battle').classList.add('busy');
+    function done() {
+      if (!busy) return;
+      f.insertAdjacentHTML('beforeend', resultText(res));
+      f.setAttribute('data-a', 'advance'); f.style.cursor = 'pointer';
+      busyTimer = setTimeout(advance, res.driveOver ? 2400 : 1700);
+    }
+    if (res.ev && pre) D.FV.animate($('fv'), pre, res, fastAnim).then(done); else done();
   }
   function advance() {
     if (!busy) return;
@@ -322,16 +323,17 @@
   function act(a, v) {
     if (a === 'help') return modal(helpHTML(), [{ label: 'Got it' }], true);
     if (a === 'guide') return modal(guideHTML(), [{ label: 'Close' }], true);
+    if (a === 'speed') { fastAnim = !fastAnim; return render(); }
     if (a === 'title') return go('title');
     if (a === 'collection') return go('collection');
-    if (a === 'continue') { run = ST.run; return go('map'); }
+    if (a === 'continue') { run = ST.run; if (ST.battle) { B = D.unpackBattle(ST.battle, run); return go('battle', { node: ST.battle.node }); } return go('map'); }
     if (a === 'new') {
-      var begin = function () { run = D.newRun(ST.meta); run.path = []; save(); go('map'); if (!ST.meta.runs) modal(helpHTML(), [{ label: 'Start the season' }], true); };
+      var begin = function () { B = null; ST.battle = null; run = D.newRun(ST.meta); save(); go('map'); if (!ST.meta.runs) modal(helpHTML(), [{ label: 'Start the season' }], true); };
       if (ST.run) return modal('<h2>START OVER?</h2><p>Your season in progress will be abandoned.</p>', [{ label: 'Cancel', cls: 'ghost' }, { label: 'New season', cls: 'red' }]).then(function (i) { if (i === 1) begin(); });
       return begin();
     }
     if (a === 'deck') return modal('<h2>YOUR DECK (' + run.deck.length + ')</h2><div class="cards">' + run.deck.slice().sort(function (x, y) { return D.def(x).type.localeCompare(D.def(y).type) || D.def(x).name.localeCompare(D.def(y).name); }).map(function (c) { return cardHTML(c); }).join('') + '</div>', [{ label: 'Close' }], true);
-    if (a === 'quit') return modal('<h2>BACK TO THE MENU?</h2><p>' + (screen === 'battle' ? 'This game will restart from kickoff when you come back.' : 'Your season is saved.') + '</p>', [{ label: 'Stay', cls: 'ghost' }, { label: 'Menu' }]).then(function (i) { if (i === 1) { B = null; busy = false; clearTimeout(busyTimer); go('title'); } });
+    if (a === 'quit') return modal('<h2>BACK TO THE MENU?</h2><p>' + (screen === 'battle' ? 'Your game is saved at this down.' : 'Your season is saved.') + '</p>', [{ label: 'Stay', cls: 'ghost' }, { label: 'Menu' }]).then(function (i) { if (i === 1) { if (busy) { busy = false; clearTimeout(busyTimer); } if (B && B.over) { finishGame(); if (screen !== 'end') go('title'); return; } save(); B = null; screen = 'title'; ctx = {}; render(); } });
     if (a === 'node') {
       var n = run.map.nodes[v];
       if (D.available(run).indexOf(v) < 0) return;
@@ -347,12 +349,16 @@
       if (busy) return;
       if (a === 'play') { if (D.playCard(B, +v)) { render(); if (B.msgs.length) { var m = B.msgs.join(' '); B.msgs = []; $('field').insertAdjacentHTML('beforeend', '<div class="toast good">' + esc(m) + '</div>'); } } return; }
       if (a === 'unstage') { if (D.unstage(B, +v)) render(); return; }
+      if (a === 'hold') { D.toggleHold(B, +v); return render(); }
+      if (a === 'guess') { D.setGuess(B, v); return render(); }
       if (a === 'scramble') { D.stageScramble(B); return render(); }
       if (a === 'snap' || a === 'fg' || a === 'punt') {
         if (a === 'snap' && !D.stagedPlay(B)) return;
+        var pre = { ballOn: B.ballOn, dist: B.dist, look: B.intent.look, pkg: B.intent.pkg };
         var res = a === 'snap' ? D.snap(B) : a === 'fg' ? D.kickFG(B) : D.punt(B);
         if (run.morale <= 0) B.over = 'loss';
-        return showResult(res);
+        save();
+        return showResult(res, pre);
       }
     }
     if (a === 'take') { run.deck.push(D.inst(v)); ctx.picked = v; save(); return render(); }
@@ -360,7 +366,7 @@
       if (!ctx.boss) { save(); return go('map'); }
       D.nextAct(run);
       if (run.over) return endRun();
-      run.path = []; save(); go('map');
+      save(); go('map');
       return modal('<h2 class="good">PROMOTED</h2><p>You won the ' + D.LEAGUES[run.act - 2] + ' championship. Welcome to the <b>' + D.LEAGUES[run.act - 1] + '</b> league. The defenses here are tougher and hide more.</p>', [{ label: 'Bring it on' }]);
     }
     if (a === 'buy') { var c = ctx.stock.cards[+v]; if (run.coins >= c.price && !c.sold) { run.coins -= c.price; c.sold = true; run.deck.push(D.inst(c.id)); } return render(); }
@@ -387,5 +393,5 @@
     else if (e.key === 's' || e.key === 'S') act('scramble');
   });
   render();
-  D._ui = { get run() { return run; }, get battle() { return B; }, get screen() { return screen; }, get busy() { return busy; }, state: ST };
+  D._ui = { get run() { return run; }, get battle() { return B; }, get screen() { return screen; }, get busy() { return busy; }, state: ST, fast: function () { fastAnim = true; } };
 })(window.AD = window.AD || {});

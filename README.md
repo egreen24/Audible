@@ -19,22 +19,32 @@ Progress is saved in your browser's `localStorage`.
 
 **A game.** Score the target number of points within a set number of drives. Each down is one turn.
 
-**A down.** You draw 5 cards and get 3 energy. Stack as many cards as you can afford, with exactly one Play, then snap. Unused cards are discarded.
+**A down.** You draw up to 5 cards and get 2 energy. Build a call around exactly one Play, then snap. Unused cards are discarded, except one you choose to Hold and cards that say Hold.
 
 - **Plays** gain yards: inside and outside runs, short and deep passes, screens. Passes have a completion chance.
-- **Motions** reveal the defense and add bonuses.
-- **Boosts** modify the play: lead blocks, play action, double moves, max protection, hot routes.
+- **Motions** reveal the defense's call and add bonuses. At most two per down.
+- **Boosts** modify the play, and each only fits certain plays: a lead block needs a run, a double move needs a deep pass.
 - **Powers** last the whole game.
 
-**The defense.** Before you choose, the defense shows its call, like an enemy intent. Each call punishes some plays and rewards others: a Stacked Box stuffs runs but gives up the deep ball, a Two-Deep Shell does the reverse, and a Blitz sacks any pass that isn't Quick or protected. Better teams disguise their call until a Motion reveals it.
+**Reading the defense.** The field shows the defense's personnel and how it lines up: safeties, corners, box count and sometimes a tell. It never names the call. Every call has a strength that shuts plays down and a weak spot that boosts them, so the same play can gain 2 yards or 8. Several calls share a look, and better teams line up in a look that lies.
 
-**Ground and Air.** Every run builds Ground, which play-action cards spend for big bonuses. Every deep pass builds Air, which adds a yard to all runs and screens. Running sets up the pass, and throwing deep opens the run.
+**Calling your read.** Tap the call you think it is. A correct read gives +1 energy on the next down. A Motion that says "Reveal" shows the call for certain, but you give up the read bonus.
+
+**Energy.** 2 per down. More comes from correct reads, 1 unspent energy carried over, cards such as Hurry Up and Check With Me, and Stars.
+
+**Defenses adapt.** From College on, calling the same kind of play on back-to-back downs costs yards. New calls appear in later leagues: Bracket takes away your most-called play, Zone Blitz punishes quick throws, and Run Fits and Cap the Deep Ball react to your Ground and Air stacks.
+
+**Ground and Air.** Every run builds Ground and every deep pass builds Air. Play-action cards spend Ground for big bonuses. Draw Play and Shot Play feed on Air.
+
+**Opponents.** Each team has a style and often a trait, such as Gap Sound (back-to-back runs are punished) or Relentless (a sack means another blitz). Each championship opponent has a signature rule to build around: Lockdown Corners shut down deep passes until you establish the run, and Halftime Adjustments take away whatever you leaned on during a touchdown drive.
 
 **Morale** is your health. Sacks, interceptions, turnovers on downs and lost games drain it.
 
-**Between games.** Wins pay coins and a choice of card. Shops sell cards and Stars and can cut a card from your deck. Rest areas heal morale or upgrade a card. Rivals and championships award Stars, which are permanent bonuses for the run.
+**Between games.** Wins pay coins and a choice of card. Shops sell cards and Stars and can cut a card from your deck. Rest areas heal morale or upgrade a card. Rivals and championships award Stars. Some Stars are small bonuses and some reshape your deck, such as Jumbo Package (cheaper runs, costlier deep passes) or Up-Tempo Offense (more energy, fewer cards).
 
 **Between seasons.** Each season earns XP, which unlocks new cards that can appear in later seasons.
+
+**Saving.** The game saves after every action, including in the middle of a game.
 
 ### Files
 
@@ -43,6 +53,7 @@ index.html     page shell
 css/deck.css   styles
 js/cards.js    cards, defensive calls, stars, opponents   ← tweak balance here
 js/run.js      engine: maps, battles, rewards, save (no DOM)
+js/fieldview.js  the field: defensive look and play animation
 js/app.js      screens and input
 sim/           AUDIBLE Sim (the realistic game)
 ```

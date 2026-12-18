@@ -133,3 +133,37 @@ button.card:hover:not(:disabled) { transform: translateY(-6px); border-color: va
 .guide { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .guide div { background: var(--panel2); padding: 10px; font-size: 12.5px; } .guide b { display: block; font: 700 16px var(--display); } .guide span { display: block; font-size: 11.5px; margin-bottom: 5px; }
 @media (max-width: 700px) { .guide { grid-template-columns: 1fr; } }
 .mid { grid-template-columns: 320px 1fr; }
+
+/* field view, reads, holds */
+.fv { position: relative; border: 4px solid #000; outline: 3px solid var(--line); margin: 0 3px 6px; background: #145c20; overflow: hidden; }
+.fv canvas { display: block; width: 100%; height: auto; image-rendering: pixelated; }
+.fv .toast { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); font-family: var(--pixel); font-size: 14px; background: #000; border: 2px solid #fff; padding: 9px 13px; z-index: 3; white-space: nowrap; }
+.fv .toast.good { border-color: var(--green); color: var(--green); } .fv .toast.bad { border-color: var(--red); color: var(--red); }
+.fv .sub { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); background: rgba(0,0,0,.88); padding: 4px 10px; font-size: 12.5px; z-index: 3; max-width: 96%; text-align: center; }
+.drivebar { position: relative; height: 8px; background: #000; border: 2px solid var(--line); margin: 0 3px 12px; }
+.drivebar i { position: absolute; top: 0; bottom: 0; background: var(--green); } .drivebar b { position: absolute; top: -3px; width: 4px; height: 10px; background: var(--gold); }
+#battle.busy .hand, #battle.busy .ctl, #battle.busy .mid { pointer-events: none; opacity: .75; }
+.reads { margin-top: 10px; } .reads .rh { font-family: var(--pixel); font-size: 8px; color: var(--gold); margin-bottom: 6px; line-height: 1.6; } .reads .rh span { font: 11px 'Inter'; color: var(--muted); display: block; }
+.chip { background: var(--panel2); border: 2px solid var(--line); color: var(--text); font-size: 11.5px; font-weight: 700; padding: 4px 7px; margin: 0 5px 5px 0; border-radius: 2px; }
+.chip:hover { border-color: var(--gold); } .chip.on { background: var(--gold); color: #10182b; border-color: var(--gold); }
+.hc { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.hold { background: transparent; border: 2px solid var(--line); color: var(--muted); font-family: var(--pixel); font-size: 7px; padding: 4px 8px; border-radius: 2px; }
+.hold:hover { border-color: var(--gold); color: var(--gold); } .hold.on { background: var(--gold); border-color: var(--gold); color: #10182b; } .hold.auto { border-style: dashed; cursor: default; }
+.stack.bad { border-color: var(--red); color: #ffb0b0; }
+.btn.sm { padding: 6px 9px; font-size: 10px; box-shadow: none; }
+@media (max-width: 700px) {
+  #app { padding: 8px; }
+  .top { gap: 8px; padding: 6px 8px; } .top .stat .bar { width: 60px; } .top .sp { display: none; }
+  .opp { gap: 6px; } .opp .score b { font-size: 20px; } .opp .dd { text-align: left; }
+  .mid { grid-template-columns: 1fr; }
+  .hand { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 10px; gap: 10px; -webkit-overflow-scrolling: touch; }
+  .hand .card { width: 132px; flex: 0 0 auto; }
+  .ctl { gap: 8px; } .ctl .sp { display: none; } .piles { text-align: left; width: 100%; }
+  .energy { width: 46px; height: 46px; font-size: 13px; }
+  .btn.big { font-size: 11px; padding: 12px 14px; }
+  .fv .toast { font-size: 10px; padding: 7px 9px; } .fv .sub { font-size: 11px; }
+  .title .menu .btn { min-width: 0; width: 100%; }
+  .cards { justify-content: center; }
+}
+.fv, .drivebar { max-width: 900px; margin-left: auto; margin-right: auto; }
+@media (max-width: 700px) { .hand { padding: 14px 0 10px 12px; } .stage { min-height: 110px; } }
