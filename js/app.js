@@ -76,7 +76,8 @@
       (ST.run ? '<button class="btn big" data-a="continue">Continue season</button>' : '') +
       '<button class="btn big' + (ST.run ? ' ghost' : '') + '" data-a="new">New season</button>' +
       '<button class="btn ghost" data-a="collection">Card collection</button><button class="btn ghost" data-a="help">How to play</button>' +
-      '<a class="btn ghost" href="sim/index.html" style="text-decoration:none">Play AUDIBLE Sim (the realistic version)</a></div>' +
+      '<a class="btn ghost" href="general/index.html" style="text-decoration:none">Play AUDIBLE: Field General (read the defense at the line)</a>' +
+      '<a class="btn ghost" href="sim/index.html" style="text-decoration:none">Play AUDIBLE Sim (the earlier card-based sim)</a></div>' +
       '<div class="meta panel"><h3>CAREER</h3>Seasons: <b>' + m.runs + '</b> · Championships: <b>' + m.wins + '</b> · Best: <b>' + (m.bestAct >= 5 ? 'Champion' : m.bestAct ? D.LEAGUES[m.bestAct - 1] : '—') + '</b>' +
       '<div style="margin-top:10px">' + (next ? 'Next card unlock: ' + m.xp + ' / ' + next + ' XP<div class="bar"><i style="width:' + Math.min(100, 100 * (m.xp - prev) / (next - prev)) + '%"></i></div>' : 'All cards unlocked. ' + m.xp + ' XP') + '</div></div></div>';
   };

@@ -3,15 +3,39 @@
 Two football games in one repo. Pure HTML, CSS and JavaScript, with no build step and no dependencies.
 
 - **AUDIBLE** (`index.html`) is a roguelike deckbuilder in the style of Slay the Spire.
-- **AUDIBLE Sim** (`sim/index.html`) is the earlier, more realistic play-calling game with the retro QB view. It's linked from the main menu.
+- **AUDIBLE: Field General** (`general/index.html`) is the realistic one: call a play, walk to the line, and use motion, shifts and hard counts to work out what the defense is doing before you snap.
+- **AUDIBLE Sim** (`sim/index.html`) is the earlier card-based play-calling game with the retro QB view.
+
+All three are linked from the main menu.
 
 ## Play it
 
 **Locally:** open `index.html` in any modern browser.
 
-**On GitHub Pages:** push to GitHub, then go to **Settings → Pages**, set **Source** to *Deploy from a branch*, and pick `main` and `/ (root)`. The deckbuilder is at the site root and the sim at `/sim/`.
+**On GitHub Pages:** push to GitHub, then go to **Settings → Pages**, set **Source** to *Deploy from a branch*, and pick `main` and `/ (root)`. The deckbuilder is at the site root, Field General at `/general/` and the sim at `/sim/`.
 
 Progress is saved in your browser's `localStorage`.
+
+## AUDIBLE: Field General
+
+Full games with four quarters and a running clock. You are always on offense, and the opponent's drives are simulated.
+
+**In the huddle** you pick a formation and a play from the whole playbook. There is no deck.
+
+**At the line** you see the defense from behind your quarterback, with an All-22 inset. You never see the call. Every defender has a real job (a man to cover, a zone to drop to, a gap to blitz), and he lines up and reacts according to it:
+
+- **Motion** a receiver: a defender who runs with him is in man coverage. If the defense just slides over, it is zone.
+- **Shift** the formation and watch who walks out with whom.
+- **Hard count** to make blitzers and rotating safeties flinch. Disciplined teams don't.
+- Then fix the play: a **hot route**, a different **protection**, **flip** it, change the quarterback's **first read**, or **audible**.
+
+**The play clock.** Everything at the line costs time. Settings switches between a real ticking play clock and a fixed number of actions per down, and can turn the written hints off.
+
+**The result** comes from the same jobs you were reading: who covered each route and how tightly, how many rushed against how many blocked, how many were in the box. After the play you are told the call and why it went the way it did.
+
+**Opponents** climb an eight-team ladder. Better teams cover tighter, rush harder, show one safety shell and rotate to another at the snap, hide their blitzers, and sometimes send a zone defender running with motion to fool you.
+
+Files: `general/js/data.js` (formations, routes, plays, coverages, opponents), `engine.js` (defender jobs, alignment, reactions, results, game clock), `view.js` (the field), `ui.js` (screens).
 
 ## AUDIBLE, the deckbuilder
 
